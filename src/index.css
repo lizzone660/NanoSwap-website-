@@ -1,0 +1,250 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --nano-void: #030508;
+    --nano-obsidian: #080C14;
+    --nano-surface: #0B111D;
+    --nano-surface-elevated: #0F1727;
+    --nano-cyan: #00F5D4;
+    --nano-green: #39FF14;
+    --nano-violet: #9D4EDD;
+    --nano-amber: #FFBE0B;
+    --nano-crimson: #FF3B6B;
+  }
+
+  html {
+    background-color: var(--nano-void);
+    color: #F1F5F9;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--nano-void);
+    overflow-x: hidden;
+    min-height: 100vh;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: 'Outfit', system-ui, sans-serif;
+    text-wrap: balance;
+  }
+
+  .font-mono-num {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type="number"] {
+    -moz-appearance: textfield;
+  }
+}
+
+/* Subtle cyber-grid backdrop */
+.cyber-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(0, 245, 212, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 245, 212, 0.035) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Glassmorphic panel surfaces */
+.glass-panel {
+  background: linear-gradient(155deg, rgba(11, 17, 29, 0.86) 0%, rgba(7, 11, 19, 0.92) 100%);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.glass-panel-cyan {
+  background: linear-gradient(155deg, rgba(8, 22, 30, 0.88) 0%, rgba(6, 12, 20, 0.94) 100%);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(0, 245, 212, 0.28);
+  box-shadow: 0 0 0 1px rgba(0, 245, 212, 0.05), 0 18px 48px -20px rgba(0, 245, 212, 0.22);
+}
+
+.glass-panel-violet {
+  background: linear-gradient(155deg, rgba(20, 11, 32, 0.86) 0%, rgba(7, 11, 19, 0.94) 100%);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(157, 78, 221, 0.30);
+  box-shadow: 0 18px 48px -20px rgba(157, 78, 221, 0.25);
+}
+
+.glass-panel-amber {
+  background: linear-gradient(155deg, rgba(26, 19, 8, 0.86) 0%, rgba(8, 12, 20, 0.94) 100%);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 190, 11, 0.28);
+  box-shadow: 0 18px 48px -20px rgba(255, 190, 11, 0.18);
+}
+
+/* Primary LED glowing CTA */
+.led-btn-primary {
+  background: linear-gradient(95deg, #00F5D4 0%, #00D9F5 55%, #39FF14 100%);
+  color: #030508;
+  box-shadow: 0 0 24px -4px rgba(0, 245, 212, 0.55);
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 160ms ease, filter 160ms ease;
+}
+
+.led-btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 0 32px -2px rgba(0, 245, 212, 0.75);
+  filter: brightness(1.06);
+}
+
+.led-btn-primary:active:not(:disabled) {
+  transform: translateY(0px) scale(0.99);
+}
+
+.led-btn-violet {
+  background: linear-gradient(95deg, #9D4EDD 0%, #7B2CBF 100%);
+  color: #FFFFFF;
+  box-shadow: 0 0 22px -6px rgba(157, 78, 221, 0.65);
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 160ms ease, filter 160ms ease;
+}
+
+.led-btn-violet:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 0 28px -3px rgba(157, 78, 221, 0.85);
+  filter: brightness(1.08);
+}
+
+/* Marquee Ticker */
+@keyframes ticker-scroll {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-ticker {
+  display: flex;
+  width: max-content;
+  animation: ticker-scroll 42s linear infinite;
+}
+
+.animate-ticker:hover {
+  animation-play-state: paused;
+}
+
+/* Subtle energy flow dash */
+@keyframes energy-flow {
+  0% {
+    stroke-dashoffset: 36;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-energy-flow {
+  animation: energy-flow 1.4s linear infinite;
+}
+
+@keyframes spin-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin-slow {
+  animation: spin-slow 24s linear infinite;
+}
+
+.animate-spin-reverse-slow {
+  animation: spin-slow 18s linear infinite reverse;
+}
+
+/* LED sweep sheen for progress bars */
+@keyframes led-sheen {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(200%);
+  }
+}
+
+.led-bar-sheen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.38), transparent);
+  animation: led-sheen 2.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Custom sleek scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #05080F;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.38);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 245, 212, 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-ticker,
+  .animate-spin-slow,
+  .animate-spin-reverse-slow,
+  .animate-energy-flow,
+  .led-bar-sheen::after {
+    animation: none !important;
+  }
+}
+
+/* Stealth Dark Theme Mode override (Feature 25) */
+[data-theme-mode="stealth"] .glass-panel-cyan,
+[data-theme-mode="stealth"] .glass-panel-violet,
+[data-theme-mode="stealth"] .glass-panel-amber {
+  box-shadow: 0 12px 32px -18px rgba(0, 0, 0, 0.75);
+  border-color: rgba(148, 163, 184, 0.16);
+}
+
+[data-theme-mode="stealth"] .led-btn-primary {
+  background: linear-gradient(95deg, #10B981 0%, #06B6D4 100%);
+  box-shadow: 0 4px 16px -6px rgba(6, 182, 212, 0.35);
+}
+
+[data-theme-mode="stealth"] .led-btn-violet {
+  background: linear-gradient(95deg, #6D28D9 0%, #4C1D95 100%);
+  box-shadow: 0 4px 16px -6px rgba(109, 40, 217, 0.35);
+}
+
+[data-theme-mode="stealth"] .cyber-grid-bg {
+  opacity: 0.2 !important;
+}
+
+@keyframes whale-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(255, 190, 11, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(255, 190, 11, 0);
+  }
+}
+
+.animate-whale-pulse {
+  animation: whale-pulse 1.6s ease-in-out infinite;
+}

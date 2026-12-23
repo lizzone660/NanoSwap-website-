@@ -1,0 +1,6 @@
+{
+  "name": "NanoSwap",
+  "description": "Global cheapest DEX & Bonding Curve Launchpad on BSC: $0.00 FREE Forever creation, 0.00% promo / 0.25% curve fees, $1.50/$2.00 USDT graduation, 0.00% stablecoin swaps, and 0.10% standard swaps.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
