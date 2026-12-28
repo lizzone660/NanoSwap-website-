@@ -137,17 +137,25 @@ function classifyProvider(p: Eip1193Provider): Array<{ name: string; rdns: strin
  */
 export function discoverInjectedWallets(): Promise<DiscoveredWallet[]> {
   return new Promise((resolve) => {
+    if (typeof window === 'undefined') {
+      resolve([]);
+      return;
+    }
+
     const map = new Map<string, DiscoveredWallet>();
+    const add = (wallet: DiscoveredWallet) => {
+      const key = wallet.rdns || wallet.name.toLowerCase();
+      const existing = map.get(key);
+      if (!existing || existing.provider !== wallet.provider) map.set(key, wallet);
+    };
 
     const onAnnounce = (event: Event) => {
-      const detail = (
-        event as CustomEvent<{
-          info: { uuid: string; name: string; rdns: string; icon?: string };
-          provider: Eip1193Provider;
-        }>
-      ).detail;
-      if (!detail?.provider || !detail?.info?.name) return;
-      map.set(detail.info.rdns || detail.info.name.toLowerCase(), {
+      const detail = (event as CustomEvent<{
+        info: { uuid: string; name: string; rdns: string; icon?: string };
+        provider: Eip1193Provider;
+      }>).detail;
+      if (!detail?.provider?.request || !detail.info?.name) return;
+      add({
         uuid: detail.info.uuid || detail.info.name,
         name: detail.info.name,
         rdns: detail.info.rdns || '',
@@ -156,45 +164,70 @@ export function discoverInjectedWallets(): Promise<DiscoveredWallet[]> {
       });
     };
 
+    // Subscribe before requesting announcements; EIP-6963 providers answer asynchronously.
     window.addEventListener('eip6963:announceProvider', onAnnounce);
     window.dispatchEvent(new Event('eip6963:requestProvider'));
 
-    setTimeout(() => {
-      window.removeEventListener('eip6963:announceProvider', onAnnounce);
-
+    const collectLegacyProviders = () => {
       const candidates: Array<{ name: string; rdns: string; p: Eip1193Provider }> = [];
-      if (window.ethereum?.providers?.length) {
-        for (const p of window.ethereum.providers) {
-          candidates.push(...classifyProvider(p));
+      const ethereum = window.ethereum;
+      if (ethereum?.providers?.length) {
+        for (const provider of ethereum.providers) {
+          const classified = classifyProvider(provider);
+          candidates.push(...(classified.length ? classified : [{
+            name: 'Injected Web3 Wallet', rdns: 'eip1193.injected', p: provider,
+          }]));
         }
-      } else if (window.ethereum) {
-        const matched = classifyProvider(window.ethereum);
-        if (matched.length > 0) candidates.push(...matched);
-        else candidates.push({ name: 'Injected Web3 Wallet', rdns: 'eip1193.injected', p: window.ethereum });
+      } else if (ethereum?.request) {
+        const classified = classifyProvider(ethereum);
+        candidates.push(...(classified.length ? classified : [{
+          name: 'Injected Web3 Wallet', rdns: 'eip1193.injected', p: ethereum,
+        }]));
       }
-
       if (window.trustwallet) candidates.push({ name: 'Trust Wallet', rdns: 'com.trustwallet.app', p: window.trustwallet });
-      if (window.okxwallet) candidates.push({ name: 'OKX Web3 Wallet', rdns: 'com.okex.wallet', p: window.okxwallet });
+      if (window.okxwallet) candidates.push({ name: 'OKX Web3 Wallet', rdns: 'com.okx.wallet', p: window.okxwallet });
       if (window.BinanceChain) candidates.push({ name: 'Binance Web3 Wallet', rdns: 'com.binance.wallet', p: window.BinanceChain });
       if (window.bitkeep?.ethereum) candidates.push({ name: 'Bitget Wallet', rdns: 'com.bitget.web3', p: window.bitkeep.ethereum });
       if (window.safepalProvider) candidates.push({ name: 'SafePal Wallet', rdns: 'com.safepal', p: window.safepalProvider });
       if (window.bybitWallet) candidates.push({ name: 'Bybit Web3 Wallet', rdns: 'com.bybit', p: window.bybitWallet });
       if (window.phantom?.ethereum) candidates.push({ name: 'Phantom (EVM Mode)', rdns: 'app.phantom', p: window.phantom.ethereum });
 
-      for (const c of candidates) {
-        if (!map.has(c.rdns)) {
-          map.set(c.rdns, {
-            uuid: c.rdns,
-            name: c.name,
-            rdns: c.rdns,
-            provider: c.p,
-          });
-        }
+      for (const candidate of candidates) {
+        add({ uuid: candidate.rdns, name: candidate.name, rdns: candidate.rdns, provider: candidate.p });
       }
+    };
 
+    // Legacy injected providers are usable immediately; the short EIP-6963 window
+    // only allows extensions that announce after the request event to be included.
+    collectLegacyProviders();
+    window.setTimeout(() => {
+      collectLegacyProviders();
+      window.removeEventListener('eip6963:announceProvider', onAnnounce);
       resolve(Array.from(map.values()));
-    }, 200);
+    }, 120);
   });
+}
+
+export interface DappMetadata {
+  name: string;
+  description: string;
+  url: string;
+  icons: string[];
+}
+
+export function getDappMetadata(): DappMetadata {
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://nanoswap.app';
+  return {
+    name: 'NanoSwap',
+    description: 'Non-custodial decentralized trading and token launchpad on BNB Smart Chain.',
+    url: origin,
+    icons: [new URL('/favicon.svg', origin).toString()],
+  };
+}
+
+export function getWalletConnectProjectId(): string | null {
+  const candidate = import.meta.env.VITE_WALLETCONNECT_PROJECT_ID?.trim();
+  return candidate && /^[a-f0-9]{32}$/i.test(candidate) ? candidate : null;
 }
 
 export function matchDiscoveredWallet(
@@ -343,7 +376,7 @@ export function estimateGasCostBnb(gasUnits: number, gasGwei: number): number {
 
 export function parseWalletError(err: unknown): string {
   const e = err as { code?: string | number; shortMessage?: string; message?: string };
-  if (e?.code === 4001 || e?.code === 'ACTION_REJECTED') {
+  if (e?.code === 4001 || e?.code === 'ACTION_REJECTED' || e?.code === '4001') {
     return 'Transaction rejected in your wallet.';
   }
   if (e?.code === 'INSUFFICIENT_FUNDS' || /insufficient funds/i.test(e?.message || '')) {
@@ -352,7 +385,10 @@ export function parseWalletError(err: unknown): string {
   if (e?.code === 'CALL_EXCEPTION') {
     return e.shortMessage || 'Smart contract call reverted on-chain. Check token balance, liquidity, or slippage.';
   }
-  return e?.shortMessage || e?.message || 'Wallet transaction failed.';
+  if (e?.code === -32602 || e?.code === '-32602') return 'The wallet rejected the network request. Update your wallet and try again.';
+  if (/user rejected|user denied|request rejected/i.test(e?.message || '')) return 'Connection was cancelled in your wallet. You can try again when ready.';
+  if (/no ethereum|provider not found|wallet not found/i.test(e?.message || '')) return 'No compatible wallet was detected. Open NanoSwap inside your wallet browser or install a browser wallet.';
+  return e?.shortMessage || e?.message || 'Wallet connection failed. Check your wallet and try again.';
 }
 
 export interface SwapExecutionParams {
