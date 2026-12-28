@@ -18,8 +18,8 @@ const ROUTER_READ_ABI = [
 ];
 
 const LAUNCHPAD_READ_ABI = [
-  'function totalTokensCreated() view returns (uint256)',
-  'function FREE_PROMO_LIMIT() view returns (uint256)',
+  'function totalCreated() view returns (uint256)',
+  'function PROMO_COUNT() view returns (uint256)',
 ];
 
 // Uniswap V2 / PancakeSwap V2 Pair Swap(address,uint256,uint256,uint256,uint256,address) topic0
@@ -236,7 +236,7 @@ export async function fetchOnChainProtocolState(
     nanoTotalSupply: 0,
     nanoBurned: 0,
     tokensCreatedOnChain: 0,
-    freePromoLimitOnChain: 250,
+    freePromoLimitOnChain: 200,
     treasuryPendingUsd: 0,
     treasuryBnb: 0,
     treasuryUsdt: 0,
@@ -260,8 +260,8 @@ export async function fetchOnChainProtocolState(
     if (launchpadDeployed) {
       const lp = new Contract(cfg.nanoLaunchpad, LAUNCHPAD_READ_ABI, provider);
       const [created, promoLimit] = await Promise.all([
-        lp.totalTokensCreated() as Promise<bigint>,
-        lp.FREE_PROMO_LIMIT() as Promise<bigint>,
+        lp.totalCreated() as Promise<bigint>,
+        lp.PROMO_COUNT() as Promise<bigint>,
       ]);
       result.tokensCreatedOnChain = Number(created);
       result.freePromoLimitOnChain = Number(promoLimit);

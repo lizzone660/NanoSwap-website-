@@ -28,6 +28,7 @@ import { VerifiedContractsFooter } from './components/VerifiedContractsFooter';
 import { GlobalDrawers } from './components/GlobalDrawers';
 import { ToastContainer } from './components/ToastContainer';
 import { NavPage } from './types/nanoswap';
+import { ProtocolHubPage, ProtocolHubTab } from './components/ProtocolHubPage';
 
 const AppShell: React.FC = () => {
   const {
@@ -41,6 +42,9 @@ const AppShell: React.FC = () => {
     t,
   } = useNanoSwap();
 
+  const [protocolTab, setProtocolTab] = React.useState<ProtocolHubTab | null>(null);
+  React.useEffect(() => { setProtocolTab(null); }, [activePage]);
+
   const isTestnet = wallet.chainId === 97;
   const isWrongNet = wallet.connected && wallet.chainId !== 56 && wallet.chainId !== 97;
 
@@ -53,14 +57,14 @@ const AppShell: React.FC = () => {
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#030508] text-slate-100 relative overflow-x-clip">
+    <div className="h-[100dvh] min-h-0 flex flex-col bg-[#030508] text-slate-100 relative overflow-hidden app-shell">
       {/* Ambient Cyber-Quantum Lighting */}
       <div className="pointer-events-none fixed inset-0 cyber-grid-bg opacity-80 transition-opacity duration-300" />
       <div className="pointer-events-none fixed -top-40 left-1/4 w-[640px] h-[420px] rounded-full bg-[#00F5D4]/[0.07] blur-[140px]" />
       <div className="pointer-events-none fixed top-1/3 -right-32 w-[520px] h-[520px] rounded-full bg-[#9D4EDD]/[0.08] blur-[150px]" />
       <div className="pointer-events-none fixed bottom-0 left-0 w-[480px] h-[360px] rounded-full bg-[#39FF14]/[0.045] blur-[140px]" />
 
-      <TopNav />
+      <div className="relative z-40 shrink-0"><TopNav /></div>
 
       {/* Network Mode Banner (BSC Mainnet / Testnet + Faucet Helper) */}
       <div
@@ -101,6 +105,16 @@ const AppShell: React.FC = () => {
               {isWrongNet || isTestnet ? `${t.switchBscBtn} (56)` : 'Switch to Testnet (97)'}
             </button>
           </div>
+        </div>
+      </div>
+
+      <div className="relative z-30 shrink-0 border-b border-white/10 bg-[#050912]/90 px-3 py-2 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-[1440px] gap-2 overflow-x-auto overscroll-x-contain">
+          {([
+            ['defi', 'DeFi V2'], ['socialfi', 'SocialFi V2'], ['commerce', 'Commerce V2'], ['telemetry', 'Ecosystem Telemetry'],
+          ] as Array<[ProtocolHubTab, string]>).map(([tab, label]) => (
+            <button key={tab} onClick={() => setProtocolTab(tab)} className={`shrink-0 rounded-lg border px-3 py-1.5 text-[11px] font-semibold transition-colors ${protocolTab === tab ? 'border-[#00F5D4]/50 bg-[#00F5D4]/10 text-[#00F5D4]' : 'border-white/10 text-slate-400 hover:text-white'}`}>{label}</button>
+          ))}
         </div>
       </div>
 
@@ -160,7 +174,7 @@ const AppShell: React.FC = () => {
         )}
       </AnimatePresence>
 
-      <main className="relative z-10 flex-1">
+      <main className="relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y app-shell-scroll">
         <AnimatePresence mode="wait">
           <motion.div
             key={activePage}
@@ -169,12 +183,16 @@ const AppShell: React.FC = () => {
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
           >
-            {activePage === 'swap' && <SwapPage />}
-            {activePage === 'pro-trade' && <ProTradePage />}
-            {activePage === 'launchpad' && <LaunchpadPage />}
-            {activePage === 'pools' && <PoolsPage />}
-            {activePage === 'tools' && <ToolsPage />}
-            {activePage === 'treasury' && <TreasuryPage />}
+            {protocolTab ? <ProtocolHubPage activeTab={protocolTab} onTabChange={setProtocolTab} /> : (
+              <>
+                {activePage === 'swap' && <SwapPage />}
+                {activePage === 'pro-trade' && <ProTradePage />}
+                {activePage === 'launchpad' && <LaunchpadPage />}
+                {activePage === 'pools' && <PoolsPage />}
+                {activePage === 'tools' && <ToolsPage />}
+                {activePage === 'treasury' && <TreasuryPage />}
+              </>
+            )}
           </motion.div>
         </AnimatePresence>
       </main>

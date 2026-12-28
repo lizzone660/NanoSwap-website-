@@ -248,3 +248,22 @@
 .animate-whale-pulse {
   animation: whale-pulse 1.6s ease-in-out infinite;
 }
+
+
+/* App-like viewport shell: scroll is owned by panes, never by the document. */
+.app-shell { height: 100dvh; min-height: 0; overscroll-behavior: none; }
+.app-shell-scroll { min-height: 0; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+.independent-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; scrollbar-gutter: stable; }
+.panel-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+@media (max-width: 767px) {
+  .app-shell-scroll { padding-bottom: 4.5rem; }
+}
+
+/* Apply scroll-chain isolation to existing drawers, feeds, charts and order panes. */
+.app-shell [class*="overflow-y-auto"],
+.app-shell [class*="overflow-auto"] {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.app-shell [class*="overflow-y-auto"] { touch-action: pan-y; }
+.app-shell [class*="overflow-x-auto"] { overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }

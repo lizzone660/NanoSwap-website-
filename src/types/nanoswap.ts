@@ -91,6 +91,8 @@ export interface ChatMessage {
 }
 
 export interface LaunchpadToken {
+  curveAddress?: string;
+  tokenAddress?: string;
   id: string;
   name: string;
   symbol: string;

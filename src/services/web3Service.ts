@@ -1,6 +1,9 @@
 import { BrowserProvider, Contract, formatUnits, parseUnits, isAddress } from 'ethers';
 import deployedAddresses from '../config/deployedAddresses.json';
 import { WalletDirectoryEntry } from '../config/walletDirectory';
+import { NANO_LAUNCHPAD_ABI } from '../abi/launchpad';
+import { NANO_BONDING_CURVE_ABI } from '../abi/bondingCurve';
+import { NANO_DEX_ROUTER_ABI, ERC20_ABI } from '../abi/dex';
 
 export const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
 
@@ -19,6 +22,9 @@ export interface ChainConfig {
   btcb: string;
   nanoToken: string;
   nanoRouter: string;
+  nanoDexRouter?: string;
+  nanoDexFactory?: string;
+  v2?: { defiVaultsV2: string; socialFiV2: string; commerceB2BV2: string };
   nanoLaunchpad: string;
   fallbackDexRouter: string;
 }
@@ -61,27 +67,11 @@ export interface DiscoveredWallet {
   provider: Eip1193Provider;
 }
 
-const ERC20_ABI = [
-  'function name() view returns (string)',
-  'function symbol() view returns (string)',
-  'function decimals() view returns (uint8)',
-  'function balanceOf(address owner) view returns (uint256)',
-  'function allowance(address owner, address spender) view returns (uint256)',
-  'function approve(address spender, uint256 value) returns (bool)',
-];
 
-const ROUTER_ABI = [
-  'function getAmountsOut(uint amountIn, address[] calldata path) view returns (uint[] memory amounts)',
-  'function swapExactETHForTokensSupportingFeeOnTransferTokens(uint amountOutMin, address[] calldata path, address to, uint deadline) payable',
-  'function swapExactTokensForETHSupportingFeeOnTransferTokens(uint amountIn, uint amountOutMin, address[] calldata path, address to, uint deadline)',
-  'function swapExactTokensForTokensSupportingFeeOnTransferTokens(uint amountIn, uint amountOutMin, address[] calldata path, address to, uint deadline)',
-];
 
-const LAUNCHPAD_ABI = [
-  'function launchOnCurve(address tokenAddress, uint256 customTargetBnb, uint8 nanoSharePct, uint8 cakeSharePct, uint8 biswapSharePct, uint8 buyTaxPct, uint8 sellTaxPct, uint8 maxWalletPct) payable',
-  'function buyOnCurve(address tokenAddress) payable',
-  'function sellOnCurve(address tokenAddress, uint256 tokenAmount)',
-];
+const ROUTER_ABI = NANO_DEX_ROUTER_ABI;
+
+
 
 declare global {
   interface Window {
@@ -383,7 +373,8 @@ export interface SwapExecutionParams {
 export async function executeOnChainSwap(params: SwapExecutionParams): Promise<{ txHash: string; wait: () => Promise<unknown> }> {
   const cfg = getChainConfig(params.chainId);
   const signer = await params.provider.getSigner();
-  const routerAddress = cfg.nanoRouter && cfg.nanoRouter !== ZERO_ADDRESS ? cfg.nanoRouter : cfg.fallbackDexRouter;
+  const routerAddress = cfg.nanoDexRouter && cfg.nanoDexRouter !== ZERO_ADDRESS ? cfg.nanoDexRouter : cfg.nanoRouter;
+  if (!routerAddress || routerAddress === ZERO_ADDRESS) throw new Error('NanoDexRouter is not deployed/configured for this chain.');
   const router = new Contract(routerAddress, ROUTER_ABI, signer);
   const deadline = Math.floor(Date.now() / 1000) + 60 * 15;
 
@@ -407,7 +398,7 @@ export async function executeOnChainSwap(params: SwapExecutionParams): Promise<{
       : [safeFromAddr, cfg.wbnb, safeToAddr];
 
   if (isFromBnb) {
-    const tx = await router.swapExactETHForTokensSupportingFeeOnTransferTokens(
+    const tx = await router.swapExactETHForTokens(
       amountOutMin,
       path,
       params.userAddress,
@@ -426,7 +417,7 @@ export async function executeOnChainSwap(params: SwapExecutionParams): Promise<{
   }
 
   if (isToBnb) {
-    const tx = await router.swapExactTokensForETHSupportingFeeOnTransferTokens(
+    const tx = await router.swapExactTokensForETH(
       amountIn,
       amountOutMin,
       path,
@@ -436,7 +427,7 @@ export async function executeOnChainSwap(params: SwapExecutionParams): Promise<{
     return { txHash: tx.hash as string, wait: () => tx.wait() };
   }
 
-  const tx = await router.swapExactTokensForTokensSupportingFeeOnTransferTokens(
+  const tx = await router.swapExactTokensForTokens(
     amountIn,
     amountOutMin,
     path,
@@ -447,51 +438,42 @@ export async function executeOnChainSwap(params: SwapExecutionParams): Promise<{
 }
 
 export async function executeOnChainLaunchpadCreate(params: {
-  provider: BrowserProvider;
-  chainId: number;
-  targetBnb: number;
-  nanoSharePct: number;
-  cakeSharePct: number;
-  biswapSharePct: number;
-  buyTaxPct: number;
-  sellTaxPct: number;
-  maxWalletPct: number;
-  devBuyBnb: number;
+  provider: BrowserProvider; chainId: number; name: string; symbol: string; supply: number;
+  selectedDexMask: number; buyTaxBps: number; sellTaxBps: number; maxWalletBps: number; devBuyBnb: number;
 }): Promise<{ txHash: string; wait: () => Promise<unknown> }> {
   const cfg = getChainConfig(params.chainId);
-  if (!cfg.nanoLaunchpad || cfg.nanoLaunchpad === ZERO_ADDRESS) {
-    throw new Error('NanoLaunchpad contract address is not configured in deployedAddresses.json yet.');
-  }
-  const signer = await params.provider.getSigner();
-  const launchpad = new Contract(cfg.nanoLaunchpad, LAUNCHPAD_ABI, signer);
-  const tx = await launchpad.launchOnCurve(
-    ZERO_ADDRESS,
-    parseUnits(params.targetBnb.toString(), 18),
-    params.nanoSharePct,
-    params.cakeSharePct,
-    params.biswapSharePct,
-    params.buyTaxPct,
-    params.sellTaxPct,
-    params.maxWalletPct,
+  if (!cfg.nanoLaunchpad || cfg.nanoLaunchpad === ZERO_ADDRESS) throw new Error('NanoLaunchpad address is not configured.');
+  const launchpad = new Contract(cfg.nanoLaunchpad, NANO_LAUNCHPAD_ABI, await params.provider.getSigner());
+  const tx = await launchpad.createTokenWithDexSelection(
+    params.name, params.symbol, parseUnits(String(params.supply), 18),
+    params.buyTaxBps, params.sellTaxBps, params.maxWalletBps, params.selectedDexMask,
     { value: parseUnits(params.devBuyBnb.toFixed(6), 18) }
   );
   return { txHash: tx.hash as string, wait: () => tx.wait() };
 }
 
 export async function executeOnChainCurveBuy(params: {
-  provider: BrowserProvider;
-  chainId: number;
-  tokenAddress: string;
-  bnbAmount: number;
+  provider: BrowserProvider; curveAddress: string; receiver: string; bnbAmount: number; minTokensOut?: bigint;
 }): Promise<{ txHash: string; wait: () => Promise<unknown> }> {
-  const cfg = getChainConfig(params.chainId);
-  if (!cfg.nanoLaunchpad || cfg.nanoLaunchpad === ZERO_ADDRESS) {
-    throw new Error('NanoLaunchpad contract address is not configured in deployedAddresses.json yet.');
-  }
+  if (!isAddress(params.curveAddress) || params.curveAddress === ZERO_ADDRESS) throw new Error('A valid NanoBondingCurve address is required.');
+  const curve = new Contract(params.curveAddress, NANO_BONDING_CURVE_ABI, await params.provider.getSigner());
+  const amount = parseUnits(params.bnbAmount.toFixed(6), 18);
+  const quote = await curve.quoteBuy(amount) as bigint;
+  const minOut = params.minTokensOut ?? quote * 98n / 100n;
+  const tx = await curve.buyFor(params.receiver, minOut, { value: amount });
+  return { txHash: tx.hash as string, wait: () => tx.wait() };
+}
+
+export async function executeOnChainCurveSell(params: {
+  provider: BrowserProvider; curveAddress: string; tokenAddress: string; userAddress: string; tokenAmount: bigint;
+}): Promise<{ txHash: string; wait: () => Promise<unknown> }> {
+  if (!isAddress(params.curveAddress) || !isAddress(params.tokenAddress)) throw new Error('Valid curve and token addresses are required.');
   const signer = await params.provider.getSigner();
-  const launchpad = new Contract(cfg.nanoLaunchpad, LAUNCHPAD_ABI, signer);
-  const tx = await launchpad.buyOnCurve(params.tokenAddress, {
-    value: parseUnits(params.bnbAmount.toFixed(6), 18),
-  });
+  const token = new Contract(params.tokenAddress, ERC20_ABI, signer);
+  const allowance = await token.allowance(params.userAddress, params.curveAddress) as bigint;
+  if (allowance < params.tokenAmount) { const approval = await token.approve(params.curveAddress, params.tokenAmount); await approval.wait(); }
+  const curve = new Contract(params.curveAddress, NANO_BONDING_CURVE_ABI, signer);
+  const quote = await curve.quoteSell(params.tokenAmount) as bigint;
+  const tx = await curve.sell(params.tokenAmount, quote * 98n / 100n);
   return { txHash: tx.hash as string, wait: () => tx.wait() };
 }

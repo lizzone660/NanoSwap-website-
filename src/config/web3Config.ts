@@ -32,7 +32,27 @@ export function getRpcUrl(chainId: number = DEFAULT_CHAIN_ID): string {
 }
 
 export function getDeployedForChain(chainId: number = DEFAULT_CHAIN_ID) {
-  return chainId === 97 ? deployedAddresses['97'] : deployedAddresses['56'];
+  const base = chainId === 97 ? deployedAddresses['97'] : deployedAddresses['56'];
+  const env = import.meta.env as Record<string, string | undefined>;
+  const useEnv = chainId === DEFAULT_CHAIN_ID;
+  const pick = (key: string, fallback: string) => (useEnv && env[key]?.trim()) || fallback;
+  return {
+    ...base,
+    nanoToken: pick('VITE_NANO_TOKEN_ADDRESS', base.nanoToken),
+    nanoLaunchpad: pick('VITE_NANO_LAUNCHPAD_ADDRESS', base.nanoLaunchpad),
+    nanoDexRouter: pick('VITE_NANO_DEX_ROUTER_ADDRESS', base.nanoDexRouter ?? ZERO_ADDRESS),
+    nanoDexFactory: pick('VITE_NANO_DEX_FACTORY_ADDRESS', base.nanoDexFactory ?? ZERO_ADDRESS),
+    nanoMMVault: pick('VITE_NANO_MM_VAULT_ADDRESS', base.nanoMMVault ?? ZERO_ADDRESS),
+    nanoArenaStaking: pick('VITE_NANO_ARENA_STAKING_ADDRESS', base.nanoArenaStaking ?? ZERO_ADDRESS),
+    nanoSmartOrders: pick('VITE_NANO_SMART_ORDERS_ADDRESS', base.nanoSmartOrders ?? ZERO_ADDRESS),
+    nanoCreatorSuite: pick('VITE_NANO_CREATOR_SUITE_ADDRESS', base.nanoCreatorSuite ?? ZERO_ADDRESS),
+    v2: {
+      ...base.v2,
+      deFiVaultsV2: pick('VITE_NANO_DEFI_V2_ADDRESS', base.v2?.deFiVaultsV2 ?? ZERO_ADDRESS),
+      socialFiV2: pick('VITE_NANO_SOCIALFI_V2_ADDRESS', base.v2?.socialFiV2 ?? ZERO_ADDRESS),
+      commerceB2BV2: pick('VITE_NANO_COMMERCE_B2B_V2_ADDRESS', base.v2?.commerceB2BV2 ?? ZERO_ADDRESS),
+    },
+  };
 }
 
 export function isContractDeployed(address?: string): boolean {

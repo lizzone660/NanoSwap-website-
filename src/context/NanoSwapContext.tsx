@@ -103,6 +103,7 @@ export interface LaunchTokenInput {
   targetBnb?: number;
   targetCurrency?: 'BNB' | 'USDT';
   roadmapTags?: string[];
+  dexMask?: number;
   migrationSplit?: {
     nanoswap: number;
     pancakeswap: number;
@@ -1126,20 +1127,21 @@ export const NanoSwapProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         return null;
       }
 
-      const split = input.migrationSplit ?? { nanoswap: 60, pancakeswap: 25, biswap: 15 };
+      const split = input.migrationSplit ?? { nanoswap: 1, pancakeswap: 1, biswap: 1 };
+      const selectedDexMask = input.dexMask ?? ((split.nanoswap > 0 ? 1 : 0) | (split.pancakeswap > 0 ? 2 : 0) | (split.biswap > 0 ? 4 : 0));
       setPendingTx({ status: 'signing', label: `Deploying $${input.symbol} onto Bonding Curve...` });
 
       try {
         const res = await executeOnChainLaunchpadCreate({
           provider: browserProviderRef.current,
           chainId: wallet.chainId,
-          targetBnb: input.targetBnb ?? 18,
-          nanoSharePct: split.nanoswap,
-          cakeSharePct: split.pancakeswap,
-          biswapSharePct: split.biswap,
-          buyTaxPct: input.buyTaxPct ?? 0,
-          sellTaxPct: input.sellTaxPct ?? 0,
-          maxWalletPct: input.maxWalletPct ?? 3,
+          name: input.name,
+          symbol: input.symbol,
+          supply: input.totalSupply ?? 1_000_000_000,
+          selectedDexMask,
+          buyTaxBps: Math.round((input.buyTaxPct ?? 0) * 100),
+          sellTaxBps: Math.round((input.sellTaxPct ?? 0) * 100),
+          maxWalletBps: 200,
           devBuyBnb: input.devBuyBnb,
         });
 
@@ -1184,8 +1186,8 @@ export const NanoSwapProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       try {
         const res = await executeOnChainCurveBuy({
           provider: browserProviderRef.current,
-          chainId: wallet.chainId,
-          tokenAddress: ZERO_ADDRESS,
+          curveAddress: target.curveAddress ?? ZERO_ADDRESS,
+          receiver: wallet.address,
           bnbAmount,
         });
         setPendingTx({ status: 'pending', label: `Buying $${target.symbol}...`, txHash: res.txHash });
