@@ -150,6 +150,7 @@ export function ProtocolHubPage({ activeTab = 'launchpad', onTabChange }: { acti
   const chain = useMemo(() => getDeployedForChain(wallet.chainId) as Record<string, any>, [wallet.chainId]);
   const [created, setCreated] = useState(0);
   const [promoCount, setPromoCount] = useState(200);
+  const [tokenDeployerReady, setTokenDeployerReady] = useState(false);
   const [minPromo, setMinPromo] = useState('0');
   const [minStandard, setMinStandard] = useState('0');
   const [tokenName, setTokenName] = useState('');
@@ -192,9 +193,12 @@ export function ProtocolHubPage({ activeTab = 'launchpad', onTabChange }: { acti
           launchpad.totalCreated(), launchpad.PROMO_COUNT(),
           launchpad.minimumPromoDevBuyWei(), launchpad.minimumDevBuyWei(),
         ]);
+        let deployerReady = false;
+        try { deployerReady = isContractDeployed(String(await launchpad.tokenDeployer())); } catch { deployerReady = false; }
         if (!cancelled) {
           setCreated(Number(count)); setPromoCount(Number(promos));
           setMinPromo(formatUnits(promoMin, 18)); setMinStandard(formatUnits(standardMin, 18));
+          setTokenDeployerReady(deployerReady);
         }
       } catch (error) {
         if (!cancelled) pushToast({ title: 'Launchpad read unavailable', description: error instanceof Error ? error.message : 'RPC read failed', variant: 'warning' });
@@ -301,6 +305,9 @@ export function ProtocolHubPage({ activeTab = 'launchpad', onTabChange }: { acti
     try {
       const { signer } = await connectSigner();
       const launchpad = new Contract(launchpadAddress, NANO_LAUNCHPAD_ABI, signer);
+      let deployerAddress = '';
+      try { deployerAddress = String(await launchpad.tokenDeployer()); } catch { throw new Error('This launchpad predates immutable protocol-tax enforcement. Deploy the updated NanoLaunchpad and NanoCurveTokenDeployer before creating tokens.'); }
+      if (!isContractDeployed(deployerAddress)) throw new Error('NanoCurveTokenDeployer is not configured on this launchpad.');
       const index = created + 1;
       const minimum = index <= promoCount ? await launchpad.minimumPromoDevBuyWei() : await launchpad.minimumDevBuyWei();
       const value = parseUnits(devBuy, 18);
@@ -416,8 +423,9 @@ export function ProtocolHubPage({ activeTab = 'launchpad', onTabChange }: { acti
           </div>
           <div><div className="mb-2 flex items-center justify-between"><span className="text-xs font-semibold text-slate-300">Graduation venues · bitmask {selectedMask}</span><span className="text-[10px] text-[#00F5D4]">Equal reserve split</span></div><div className="grid grid-cols-3 gap-2">{selectedVenues.map(v => <button type="button" key={v.bit} onClick={() => setSelectedMask(mask => mask ^ v.bit)} className={`rounded-xl border px-2 py-3 text-xs font-semibold ${selectedMask & v.bit ? 'border-[#00F5D4]/50 bg-[#00F5D4]/10 text-[#00F5D4]' : 'border-white/10 bg-black/20 text-slate-500'}`}>{v.label}<span className="mt-1 block text-[9px] opacity-70">{selectedMask & v.bit ? 'Included' : 'Excluded'}</span></button>)}</div><p className="mt-2 text-[10px] text-slate-500">1 NanoSwap · 2 PancakeSwap · 4 Biswap · 7 all three. Selected venues receive equal reserve shares. LP recipient is the dead address.</p></div>
           <div className="grid grid-cols-2 gap-2"><Metric label="Promo initial buy minimum" value={minPromo === '0' ? '$25 equivalent' : `${Number(minPromo).toFixed(5)} BNB`} /><Metric label="Standard initial buy minimum" value={minStandard === '0' ? '$10 equivalent' : `${Number(minStandard).toFixed(5)} BNB`} /></div>
-          <button disabled={busy || selectedMask === 0 || !isContractDeployed(launchpadAddress)} className="led-btn-primary w-full rounded-xl py-3 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-40">{busy ? 'Confirming wallet transaction…' : isContractDeployed(launchpadAddress) ? 'Create token on BSC' : 'Launchpad address not configured'}</button>
+          <button disabled={busy || selectedMask === 0 || !isContractDeployed(launchpadAddress) || !tokenDeployerReady} className="led-btn-primary w-full rounded-xl py-3 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-40">{busy ? 'Confirming wallet transaction…' : isContractDeployed(launchpadAddress) ? 'Create token on BSC' : 'Launchpad address not configured'}</button>
           {!isContractDeployed(launchpadAddress) && <p className="text-[10px] text-[#FFBE0B]">This is a deployment gate, not a simulated launch. Configure the verified address before enabling transactions.</p>}
+          {isContractDeployed(launchpadAddress) && !tokenDeployerReady && <p className="text-[10px] text-[#FFBE0B]">This address is not yet configured with the immutable-fee token deployer. New contract deployment is required before token creation is enabled.</p>}
         </form>
         <div className="space-y-4">
           <div className="glass-panel rounded-2xl p-4 space-y-3"><h2 className="font-display text-lg font-semibold text-white">Curve intelligence</h2><div className="flex items-end justify-between"><span className="text-xs text-slate-400">24 BNB graduation progress</span><span className="font-mono-num text-sm text-[#00F5D4]">{curveProgress.toFixed(2)}%</span></div><div className="h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-[#00F5D4] to-[#39FF14]" style={{ width: `${curveProgress}%` }} /></div><div className="flex justify-between text-xs font-mono-num text-slate-400"><span>{Number(reserve).toFixed(4)} BNB</span><span>24.0000 BNB</span></div><p className="text-[10px] text-slate-500">USD estimate is indicative and uses the app's current BNB price feed. Contract graduation is denominated in BNB.</p></div>
