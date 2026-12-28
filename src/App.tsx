@@ -24,7 +24,6 @@ import { TreasuryPage } from './components/TreasuryPage';
 import { WalletModal } from './components/WalletModal';
 import { SmartContractsModal } from './components/SmartContractsModal';
 import { DocsModal } from './components/DocsModal';
-import { VerifiedContractsFooter } from './components/VerifiedContractsFooter';
 import { GlobalDrawers } from './components/GlobalDrawers';
 import { ToastContainer } from './components/ToastContainer';
 import { NavPage } from './types/nanoswap';
@@ -196,8 +195,6 @@ const AppShell: React.FC = () => {
           </motion.div>
         </AnimatePresence>
       </main>
-
-      <VerifiedContractsFooter />
 
       {/* Sleek Fixed Mobile Bottom Navigation Bar */}
       <nav
