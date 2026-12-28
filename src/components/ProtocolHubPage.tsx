@@ -185,6 +185,7 @@ export function ProtocolHubPage({ activeTab = 'launchpad', onTabChange }: { acti
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
+      setTokenDeployerReady(false);
       if (!isContractDeployed(launchpadAddress)) return;
       try {
         const provider = new JsonRpcProvider(getRpcUrl(wallet.chainId));
@@ -201,7 +202,7 @@ export function ProtocolHubPage({ activeTab = 'launchpad', onTabChange }: { acti
           setTokenDeployerReady(deployerReady);
         }
       } catch (error) {
-        if (!cancelled) pushToast({ title: 'Launchpad read unavailable', description: error instanceof Error ? error.message : 'RPC read failed', variant: 'warning' });
+        if (!cancelled) { setTokenDeployerReady(false); pushToast({ title: 'Launchpad read unavailable', description: error instanceof Error ? error.message : 'RPC read failed', variant: 'warning' }); }
       }
     };
     void load();
