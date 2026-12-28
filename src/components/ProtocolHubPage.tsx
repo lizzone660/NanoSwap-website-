@@ -441,8 +441,9 @@ export function ProtocolHubPage({ activeTab = 'launchpad', onTabChange }: { acti
           {discoveryTokens.slice(0, 9).map(token => <article key={token.id} className="rounded-xl border border-white/10 bg-black/20 p-3 space-y-2">
             <div className="flex items-center justify-between gap-2"><span className="font-semibold text-white">{token.symbol}</span><span className={`rounded-full px-2 py-1 text-[9px] ${token.migrated ? 'bg-[#9D4EDD]/15 text-[#C77DFF]' : 'bg-[#39FF14]/10 text-[#39FF14]'}`}>{token.migrated ? 'MIGRATED' : 'ON CURVE'}</span></div>
             <p className="truncate text-xs text-slate-400">{token.name}</p>
-            <div className="grid grid-cols-2 gap-2 text-[10px]"><div><span className="text-slate-500">24h volume</span><p className="font-mono-num text-slate-200">${token.volume24hUsd.toLocaleString(undefined,{maximumFractionDigits:0})}</p></div><div><span className="text-slate-500">Market cap</span><p className="font-mono-num text-slate-200">${token.marketCapUsd.toLocaleString(undefined,{maximumFractionDigits:0})}</p></div></div>
-            <p className="break-all font-mono-num text-[9px] text-slate-600">{token.tokenAddress ?? token.id}</p>
+            <div className="grid grid-cols-2 gap-2 text-[10px]"><div><span className="text-slate-500">24h volume</span><p className="font-mono-num text-slate-200">${token.volume24hUsd.toLocaleString(undefined,{maximumFractionDigits:0})}</p></div><div><span className="text-slate-500">Liquidity</span><p className="font-mono-num text-slate-200">${token.liquidityUsd.toLocaleString(undefined,{maximumFractionDigits:0})}</p></div></div>
+            {!token.migrated && <div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full bg-gradient-to-r from-[#00F5D4] to-[#39FF14]" style={{ width: `${token.progress}%` }} /></div>}
+            <p className="break-all font-mono-num text-[9px] text-slate-600">{token.tokenAddress}</p>
           </article>)}
         </div>}
         <p className="text-[10px] text-slate-500">Trending is ranked by DexScreener 24-hour volume; curve and migrated feeds are read from on-chain CurveCreated events and graduation state.</p>
