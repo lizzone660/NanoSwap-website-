@@ -42,8 +42,6 @@ const AppShell: React.FC = () => {
     setActivePage(page);
   };
 
-  const pageTitle = primaryTab === 'trade' ? 'Trade' : primaryTab === 'tokens' ? 'Tokens' : primaryTab === 'portfolio' ? 'Portfolio' : secondaryPage ? ({ pools: 'Liquidity Pools', tools: 'Tools & Automation', treasury: 'Treasury', 'pro-trade': 'Pro Trade', swap: 'Swap', launchpad: 'Launchpad' }[secondaryPage]) : 'More';
-
   return (
     <div className="app-shell relative flex h-[100dvh] min-h-0 flex-col overflow-hidden bg-[#030508] text-slate-100">
       <div className="pointer-events-none fixed inset-0 cyber-grid-bg opacity-80 transition-opacity duration-300" />
@@ -57,6 +55,7 @@ const AppShell: React.FC = () => {
         <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2">
           <span className="flex min-w-0 items-center gap-2"><Radio className={`h-3.5 w-3.5 shrink-0 ${isWrongNet ? 'text-rose-400' : isTestnet ? 'text-[#FFBE0B]' : 'text-[#39FF14]'}`}/><span className="truncate">{isWrongNet ? `Unsupported network · Chain ${wallet.chainId}` : isTestnet ? 'BSC Testnet · Sandbox' : 'BNB Smart Chain · Mainnet'}</span></span>
           <button onClick={()=>switchNetwork(isWrongNet || isTestnet ? 56 : 97)} className="shrink-0 font-semibold underline decoration-dotted hover:text-white">{isWrongNet || isTestnet ? 'Switch to BSC' : 'Testnet'}</button>
+          {isTestnet && <a href="https://www.bnbchain.org/en/testnet-faucet" target="_blank" rel="noreferrer" className="hidden shrink-0 text-[#00F5D4] hover:underline sm:inline">Faucet</a>}
         </div>
       </div>
 
