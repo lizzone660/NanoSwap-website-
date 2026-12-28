@@ -22,10 +22,9 @@ export function isMobileBrowser(): boolean {
 }
 
 export function buildWalletConnectUri(walletId: string): string {
-  // Valid WalletConnect v2 URI structure for instant mobile scanner handoff
-  const topic = `${walletId.replace(/[^a-z0-9]/gi, '').padEnd(16, '0')}a1b2c3d4e5f60718293a4b5c6d7e8f90`.slice(0, 64);
-  const symKey = '61f7c8e9d0a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456';
-  return `wc:${topic}@2?relay-protocol=irn&symKey=${symKey}`;
+  // A WalletConnect URI must come from a real pairing session. Never fabricate one.
+  void walletId;
+  return '';
 }
 
 export function getDappDeepLink(entry: WalletDirectoryEntry): string | null {
@@ -33,9 +32,6 @@ export function getDappDeepLink(entry: WalletDirectoryEntry): string | null {
   const fullUrl = window.location.href;
   const encodedUrl = encodeURIComponent(fullUrl);
   const rawHostPath = fullUrl.replace(/^https?:\/\//, '');
-  if (entry.isWalletConnect) {
-    return buildWalletConnectUri(entry.id);
-  }
   return entry.deepLinkScheme ? entry.deepLinkScheme(encodedUrl, rawHostPath) : null;
 }
 
@@ -280,18 +276,5 @@ export const WALLET_DIRECTORY: WalletDirectoryEntry[] = [
     webPortalLabel: 'Open Ledger Live Desktop',
     deepLinkScheme: (enc) => `ledgerlive://wc?uri=${enc}`,
   },
-  {
-    id: 'walletconnect',
-    name: 'WalletConnect',
-    shortName: 'WC',
-    category: 'more',
-    accent: '#3B99FC',
-    accentSecondary: '#00F5D4',
-    tagline: 'All 300+ mobile & hardware Web3 wallets',
-    rdnsHints: ['com.walletconnect'],
-    nameHints: ['walletconnect'],
-    downloadUrl: 'https://walletconnect.network/',
-    webPortalLabel: 'Browse 300+ WalletConnect Wallets',
-    isWalletConnect: true,
-  },
+
 ];
