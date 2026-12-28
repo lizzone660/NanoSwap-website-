@@ -164,7 +164,7 @@ export const TopNav: React.FC = () => {
               </span>
             </button>
 
-            <nav className="hidden lg:flex items-center gap-1">
+            <nav className="hidden">
               {NAV_ITEMS.map((item) => {
                 const isActive = activePage === item.id;
                 return (
@@ -425,7 +425,7 @@ export const TopNav: React.FC = () => {
 
             <button
               onClick={() => setMobileMenuOpen((v) => !v)}
-              className="lg:hidden p-2 rounded-xl border border-white/10 bg-white/[0.04] text-slate-200"
+              className="hidden"
               aria-label="Toggle menu"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -434,7 +434,7 @@ export const TopNav: React.FC = () => {
         </div>
 
         {/* Mobile Drawer */}
-        {mobileMenuOpen && (
+        {false && mobileMenuOpen && (
           <div className="lg:hidden border-t border-white/10 bg-[#05080F]/98 px-4 py-3 space-y-2">
             <div className="grid grid-cols-2 gap-1.5">
               {NAV_ITEMS.map((item) => (
