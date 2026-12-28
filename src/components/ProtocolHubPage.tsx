@@ -7,6 +7,7 @@ import { invokeV2Module } from '../services/protocolService';
 import { getDeployedForChain, getRpcUrl, isContractDeployed, ZERO_ADDRESS } from '../config/web3Config';
 import { ERC20_ABI } from '../abi/dex';
 import { NANO_LAUNCHPAD_ABI } from '../abi/launchpad';
+import { NANO_MM_VAULT_ABI } from '../abi/ecosystem';
 import { NANO_BONDING_CURVE_ABI } from '../abi/bondingCurve';
 
 export type ProtocolHubTab = 'launchpad' | 'defi' | 'socialfi' | 'commerce' | 'telemetry';
@@ -62,10 +63,28 @@ function ModuleCard({ name, fee, methods, chain, contractKey }: {
   const [method, setMethod] = useState(methods.split(' · ')[0]);
   const [argsJson, setArgsJson] = useState('[]');
   const [valueBnb, setValueBnb] = useState('0');
+  const [approvalAmount, setApprovalAmount] = useState('10');
   const [sending, setSending] = useState(false);
   const address = addressFor(chain, contractKey);
   const configured = isContractDeployed(address);
   const methodsList = methods.split(' · ');
+  const approveStablecoin = async () => {
+    if (!wallet.connected || !configured || !isContractDeployed(String(chain.usdt ?? ZERO))) return;
+    setSending(true);
+    try {
+      const injected = (window as Window & { ethereum?: Eip1193Provider }).ethereum;
+      if (!injected) throw new Error('No injected EVM wallet detected.');
+      const provider = new BrowserProvider(injected as any);
+      const token = new Contract(chain.usdt, ERC20_ABI, await provider.getSigner());
+      const decimals = Number(await token.decimals());
+      const amount = parseUnits(approvalAmount, decimals);
+      const tx = await token.approve(address, amount);
+      await tx.wait();
+      pushToast({ title: 'Stablecoin approval confirmed', description: `Approved ${approvalAmount} USDT for this V2 module only.`, variant: 'success', txHash: tx.hash });
+    } catch (error) {
+      pushToast({ title: 'Approval failed', description: error instanceof Error ? error.message : 'Approval transaction failed', variant: 'error' });
+    } finally { setSending(false); }
+  };
   const execute = async () => {
     if (!wallet.connected || !configured) return;
     setSending(true);
@@ -91,7 +110,7 @@ function ModuleCard({ name, fee, methods, chain, contractKey }: {
       <label className="block text-[10px] text-slate-400">Contract method<select value={method} onChange={e => setMethod(e.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-[#070C15] px-2 py-2 text-xs text-white">{methodsList.map(m => <option key={m} value={m}>{m}()</option>)}</select></label>
       <label className="block text-[10px] text-slate-400">Arguments · JSON array<input value={argsJson} onChange={e => setArgsJson(e.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-[#070C15] px-2 py-2 font-mono-num text-xs text-white" placeholder='["0x...", "1000"]' /></label>
       <label className="block text-[10px] text-slate-400">Native value (BNB, if payable)<input type="number" min="0" step="0.000001" value={valueBnb} onChange={e => setValueBnb(e.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-[#070C15] px-2 py-2 font-mono-num text-xs text-white" /></label>
-      <button onClick={execute} disabled={!configured || !wallet.connected || sending} className="w-full rounded-lg bg-[#00F5D4]/15 py-2 text-xs font-semibold text-[#00F5D4] disabled:cursor-not-allowed disabled:opacity-40">{sending ? 'Waiting for confirmation…' : configured ? 'Execute contract method' : 'Configure deployment address first'}</button>
+      <div className="grid grid-cols-[1fr_auto] gap-2"><input value={approvalAmount} onChange={e => setApprovalAmount(e.target.value)} aria-label="USDT approval amount" type="number" min="0.000001" step="0.000001" className="min-w-0 rounded-lg border border-white/10 bg-[#070C15] px-2 py-2 font-mono-num text-xs text-white" /><button onClick={approveStablecoin} disabled={!configured || !wallet.connected || !isContractDeployed(String(chain.usdt ?? ZERO)) || sending} className="rounded-lg border border-white/10 px-3 py-2 text-[10px] text-slate-200 disabled:opacity-40">Approve USDT</button></div><button onClick={execute} disabled={!configured || !wallet.connected || sending} className="w-full rounded-lg bg-[#00F5D4]/15 py-2 text-xs font-semibold text-[#00F5D4] disabled:cursor-not-allowed disabled:opacity-40">{sending ? 'Waiting for confirmation…' : configured ? 'Execute contract method' : 'Configure deployment address first'}</button>
       <p className="text-[9px] leading-4 text-slate-500">Arguments are passed exactly as entered to the verified ABI. Review token approvals, amounts, deadlines and fees before signing.</p>
     </div>}
   </article>;
@@ -119,10 +138,12 @@ export function ProtocolHubPage({ activeTab = 'launchpad', onTabChange }: { acti
   const [curveAddress, setCurveAddress] = useState('');
   const [tokenAddress, setTokenAddress] = useState('');
   const [reserve, setReserve] = useState('0');
+  const [keeperSigner, setKeeperSigner] = useState('Not configured');
   const [buyAmount, setBuyAmount] = useState('0.05');
   const [sellAmount, setSellAmount] = useState('1000');
   const [busy, setBusy] = useState(false);
   const launchpadAddress = addressFor(chain, 'nanoLaunchpad');
+  const mmVaultAddress = addressFor(chain, 'nanoMMVault');
   const curveProgress = Math.min(100, Number(reserve) / 24 * 100);
   const selectedVenues = [{ bit: 1, label: 'NanoSwap' }, { bit: 2, label: 'PancakeSwap' }, { bit: 4, label: 'Biswap' }];
 
@@ -157,6 +178,21 @@ export function ProtocolHubPage({ activeTab = 'launchpad', onTabChange }: { acti
     if (Number(network.chainId) !== wallet.chainId) throw new Error(`Wallet is on chain ${network.chainId}; switch to ${wallet.chainId}.`);
     return { provider, signer: await provider.getSigner() };
   };
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadKeeper = async () => {
+      if (!isContractDeployed(mmVaultAddress)) { setKeeperSigner('Not configured'); return; }
+      try {
+        const provider = new JsonRpcProvider(getRpcUrl(wallet.chainId));
+        const vault = new Contract(mmVaultAddress, NANO_MM_VAULT_ABI, provider);
+        const signer = await vault.keeperSigner();
+        if (!cancelled) setKeeperSigner(String(signer));
+      } catch { if (!cancelled) setKeeperSigner('Read unavailable'); }
+    };
+    void loadKeeper();
+    return () => { cancelled = true; };
+  }, [mmVaultAddress, wallet.chainId]);
 
   const createToken = async (event: FormEvent) => {
     event.preventDefault();
@@ -288,6 +324,6 @@ export function ProtocolHubPage({ activeTab = 'launchpad', onTabChange }: { acti
     {activeTab === 'defi' && <section className="space-y-4"><div className="flex items-center gap-2"><Coins className="h-5 w-5 text-[#00F5D4]" /><h2 className="font-display text-xl font-semibold text-white">NanoDeFiVaultsV2</h2></div><ModuleGrid kind="defi" chain={chain} /></section>}
     {activeTab === 'socialfi' && <section className="space-y-4"><div className="flex items-center gap-2"><Activity className="h-5 w-5 text-[#9D4EDD]" /><h2 className="font-display text-xl font-semibold text-white">NanoSocialFiV2</h2></div><ModuleGrid kind="socialfi" chain={chain} /></section>}
     {activeTab === 'commerce' && <section className="space-y-4"><div className="flex items-center gap-2"><Wallet className="h-5 w-5 text-[#FFBE0B]" /><h2 className="font-display text-xl font-semibold text-white">NanoCommerceB2BV2</h2></div><ModuleGrid kind="commerce" chain={chain} /><div className="glass-panel rounded-2xl p-4"><h3 className="font-semibold text-white">Widget integration</h3><p className="mt-1 text-xs text-slate-400">The commerce ABI exposes widgetSwap(router, tokenIn, tokenOut, amountIn, minOut, deadline). Use only allowlisted routers and a deadline no more than 300 seconds ahead.</p><code className="mt-3 block break-all rounded-lg bg-black/30 p-3 text-[10px] text-[#00F5D4]">v2.commerceB2BV2 → NanoCommerceB2BV2</code></div></section>}
-    {activeTab === 'telemetry' && <section className="space-y-4"><h2 className="font-display text-xl font-semibold text-white">Ecosystem & Bot Telemetry</h2><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Metric label="Treasury admin" value="50%" accent="green" /><Metric label="NanoSwap LP" value="12.5%" /><Metric label="PancakeSwap LP" value="12.5%" /><Metric label="Biswap LP + MM vault" value="12.5% + 12.5%" /></div><div className="grid gap-3 lg:grid-cols-2"><article className="glass-panel rounded-2xl p-4"><div className="flex items-center gap-2"><Cpu className="h-4 w-4 text-[#00F5D4]" /><h3 className="font-semibold text-white">NanoMMVault</h3></div><p className="mt-2 text-xs text-slate-400">Signed keeper rebalance and Tri-DEX arbitrage ABI is loaded.</p><p className="mt-3 break-all font-mono-num text-[10px] text-slate-500">{addressFor(chain, 'nanoMMVault')}</p><div className="mt-2 flex items-center gap-2 text-[10px] text-[#FFBE0B]"><CircleAlert className="h-3.5 w-3.5" />{isContractDeployed(addressFor(chain, 'nanoMMVault')) ? 'Address configured · live read pending' : 'Deployment address not configured'}</div></article><article className="glass-panel rounded-2xl p-4"><div className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[#39FF14]" /><h3 className="font-semibold text-white">Keeper & Social Bot</h3></div><p className="mt-2 text-xs text-slate-400">Keeper signer is on-chain. Social webhook is a server-side secret and must not be exposed in browser config.</p><div className="mt-3 flex items-center gap-2 text-[10px] text-[#FFBE0B]"><CircleAlert className="h-3.5 w-3.5" />Webhook health not publicly configured</div></article></div><div className="glass-panel rounded-2xl p-4"><h3 className="font-semibold text-white">Treasury routing invariant</h3><p className="mt-2 text-xs text-slate-400">50% Admin · 12.5% NanoSwap LP · 12.5% PancakeSwap LP · 12.5% Biswap LP · 12.5% NanoMMVault. This is the configured 50 / 12.5 × 4 split, not a live balance claim.</p></div></section>}
+    {activeTab === 'telemetry' && <section className="space-y-4"><h2 className="font-display text-xl font-semibold text-white">Ecosystem & Bot Telemetry</h2><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Metric label="Treasury admin" value="50%" accent="green" /><Metric label="NanoSwap LP" value="12.5%" /><Metric label="PancakeSwap LP" value="12.5%" /><Metric label="Biswap LP + MM vault" value="12.5% + 12.5%" /></div><div className="grid gap-3 lg:grid-cols-2"><article className="glass-panel rounded-2xl p-4"><div className="flex items-center gap-2"><Cpu className="h-4 w-4 text-[#00F5D4]" /><h3 className="font-semibold text-white">NanoMMVault</h3></div><p className="mt-2 text-xs text-slate-400">Signed keeper rebalance and Tri-DEX arbitrage ABI is loaded.</p><p className="mt-3 break-all font-mono-num text-[10px] text-slate-500">{addressFor(chain, 'nanoMMVault')}</p><div className="mt-2 flex items-center gap-2 text-[10px] text-[#FFBE0B]"><CircleAlert className="h-3.5 w-3.5" />{isContractDeployed(mmVaultAddress) ? `Keeper signer: ${keeperSigner}` : 'Deployment address not configured'}</div></article><article className="glass-panel rounded-2xl p-4"><div className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[#39FF14]" /><h3 className="font-semibold text-white">Keeper & Social Bot</h3></div><p className="mt-2 text-xs text-slate-400">Keeper signer is on-chain. Social webhook is a server-side secret and must not be exposed in browser config.</p><div className="mt-3 flex items-center gap-2 text-[10px] text-[#FFBE0B]"><CircleAlert className="h-3.5 w-3.5" />Webhook health not publicly configured</div></article></div><div className="glass-panel rounded-2xl p-4"><h3 className="font-semibold text-white">Treasury routing invariant</h3><p className="mt-2 text-xs text-slate-400">50% Admin · 12.5% NanoSwap LP · 12.5% PancakeSwap LP · 12.5% Biswap LP · 12.5% NanoMMVault. This is the configured 50 / 12.5 × 4 split, not a live balance claim.</p></div></section>}
   </div>;
 }
