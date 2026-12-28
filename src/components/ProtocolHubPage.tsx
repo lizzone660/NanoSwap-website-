@@ -12,7 +12,7 @@ import { NANO_BONDING_CURVE_ABI } from '../abi/bondingCurve';
 
 export type ProtocolHubTab = 'launchpad' | 'defi' | 'socialfi' | 'commerce' | 'telemetry';
 
-type ContractKey = 'nanoLaunchpad' | 'nanoDexRouter' | 'nanoDexFactory' | 'nanoMMVault' | 'nanoArenaStaking' | 'nanoSmartOrders' | 'nanoCreatorSuite' | 'defiVaultsV2' | 'socialFiV2' | 'commerceB2BV2';
+type ContractKey = 'nanoLaunchpad' | 'nanoDexRouter' | 'nanoDexFactory' | 'nanoMMVault' | 'nanoArenaStaking' | 'nanoSmartOrders' | 'nanoCreatorSuite' | 'deFiVaultsV2' | 'socialFiV2' | 'commerceB2BV2';
 
 const MODULES = {
   defi: [
@@ -42,7 +42,7 @@ const ZERO = ZERO_ADDRESS;
 const addressFor = (chain: Record<string, any>, key: ContractKey): string => {
   const direct = chain[key];
   if (typeof direct === 'string') return direct;
-  if (key === 'defiVaultsV2') return chain.v2?.defiVaultsV2 ?? ZERO;
+  if (key === 'deFiVaultsV2') return chain.v2?.deFiVaultsV2 ?? ZERO;
   if (key === 'socialFiV2') return chain.v2?.socialFiV2 ?? ZERO;
   if (key === 'commerceB2BV2') return chain.v2?.commerceB2BV2 ?? ZERO;
   return ZERO;
@@ -53,7 +53,7 @@ function Metric({ label, value, accent = 'cyan' }: { label: string; value: strin
   return <div className="rounded-xl border border-white/10 bg-black/20 px-3 py-2"><div className="text-[10px] uppercase tracking-wider text-slate-500">{label}</div><div className={`mt-1 font-mono-num text-sm font-semibold ${color}`}>{value}</div></div>;
 }
 
-type V2ContractKey = 'defiVaultsV2' | 'socialFiV2' | 'commerceB2BV2';
+type V2ContractKey = 'deFiVaultsV2' | 'socialFiV2' | 'commerceB2BV2';
 
 function ModuleCard({ name, fee, methods, chain, contractKey }: {
   name: string; fee: string; methods: string; chain: Record<string, any>; contractKey: V2ContractKey;
@@ -117,7 +117,7 @@ function ModuleCard({ name, fee, methods, chain, contractKey }: {
 }
 
 function ModuleGrid({ kind, chain }: { kind: 'defi' | 'socialfi' | 'commerce'; chain: Record<string, any> }) {
-  const key: V2ContractKey = kind === 'defi' ? 'defiVaultsV2' : kind === 'socialfi' ? 'socialFiV2' : 'commerceB2BV2';
+  const key: V2ContractKey = kind === 'defi' ? 'deFiVaultsV2' : kind === 'socialfi' ? 'socialFiV2' : 'commerceB2BV2';
   return <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
     {MODULES[kind].map(([name, fee, methods]) => <ModuleCard key={name} name={name} fee={fee} methods={methods} chain={chain} contractKey={key} />)}
   </div>;

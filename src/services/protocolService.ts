@@ -8,7 +8,7 @@ import {
 
 export type ProtocolContractKey =
   | 'nanoLaunchpad' | 'nanoBondingCurve' | 'nanoDexRouter' | 'nanoDexFactory'
-  | 'defiVaultsV2' | 'socialFiV2' | 'commerceB2BV2'
+  | 'deFiVaultsV2' | 'socialFiV2' | 'commerceB2BV2'
   | 'nanoMMVault' | 'nanoArenaStaking' | 'nanoSmartOrders' | 'nanoCreatorSuite';
 
 export const PROTOCOL_ABIS: Record<ProtocolContractKey, InterfaceAbi> = {
@@ -16,7 +16,7 @@ export const PROTOCOL_ABIS: Record<ProtocolContractKey, InterfaceAbi> = {
   nanoBondingCurve: NANO_BONDING_CURVE_ABI,
   nanoDexRouter: NANO_DEX_ROUTER_ABI,
   nanoDexFactory: NANO_DEX_FACTORY_ABI,
-  defiVaultsV2: NANO_DEFI_V2_ABI,
+  deFiVaultsV2: NANO_DEFI_V2_ABI,
   socialFiV2: NANO_SOCIALFI_V2_ABI,
   commerceB2BV2: NANO_COMMERCE_V2_ABI,
   nanoMMVault: NANO_MM_VAULT_ABI,
@@ -27,7 +27,7 @@ export const PROTOCOL_ABIS: Record<ProtocolContractKey, InterfaceAbi> = {
 
 export function getProtocolAddress(chainId: number, key: ProtocolContractKey): string {
   const cfg = getDeployedForChain(chainId) as Record<string, any>;
-  if (key === 'defiVaultsV2' || key === 'socialFiV2' || key === 'commerceB2BV2') return cfg.v2?.[key] ?? '0x0000000000000000000000000000000000000000';
+  if (key === 'deFiVaultsV2' || key === 'socialFiV2' || key === 'commerceB2BV2') return cfg.v2?.[key] ?? '0x0000000000000000000000000000000000000000';
   return cfg[key] ?? '0x0000000000000000000000000000000000000000';
 }
 
@@ -81,7 +81,7 @@ export async function executeCurveSell(provider: BrowserProvider, chainId: numbe
 
 export async function invokeV2Module(
   provider: BrowserProvider, chainId: number,
-  key: 'defiVaultsV2' | 'socialFiV2' | 'commerceB2BV2',
+  key: 'deFiVaultsV2' | 'socialFiV2' | 'commerceB2BV2',
   method: string, args: readonly unknown[], value?: bigint
 ) {
   const contract = await protocolWriteContract(provider, chainId, key);

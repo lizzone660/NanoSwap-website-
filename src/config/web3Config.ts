@@ -48,7 +48,7 @@ export function getDeployedForChain(chainId: number = DEFAULT_CHAIN_ID) {
     nanoCreatorSuite: pick('VITE_NANO_CREATOR_SUITE_ADDRESS', base.nanoCreatorSuite ?? ZERO_ADDRESS),
     v2: {
       ...base.v2,
-      defiVaultsV2: pick('VITE_NANO_DEFI_V2_ADDRESS', base.v2?.defiVaultsV2 ?? ZERO_ADDRESS),
+      deFiVaultsV2: pick('VITE_NANO_DEFI_V2_ADDRESS', base.v2?.deFiVaultsV2 ?? ZERO_ADDRESS),
       socialFiV2: pick('VITE_NANO_SOCIALFI_V2_ADDRESS', base.v2?.socialFiV2 ?? ZERO_ADDRESS),
       commerceB2BV2: pick('VITE_NANO_COMMERCE_B2B_V2_ADDRESS', base.v2?.commerceB2BV2 ?? ZERO_ADDRESS),
     },
