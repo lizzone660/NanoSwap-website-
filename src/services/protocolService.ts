@@ -1,4 +1,4 @@
-import { BrowserProvider, Contract, JsonRpcProvider, type type InterfaceAbi } from 'ethers';
+import { BrowserProvider, Contract, JsonRpcProvider, type InterfaceAbi } from 'ethers';
 import { getDeployedForChain, getRpcUrl, isContractDeployed } from '../config/web3Config';
 import {
   NANO_LAUNCHPAD_ABI, NANO_BONDING_CURVE_ABI, NANO_DEX_ROUTER_ABI, NANO_DEX_FACTORY_ABI,
