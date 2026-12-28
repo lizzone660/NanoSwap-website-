@@ -84,3 +84,21 @@ export const NANO_BOT_ROUTER_ABI = [
  "event RelaySwap(address indexed user,address indexed router,uint256 amountIn,uint256 amountOut)",
  "event StealthSwap(address indexed user,address indexed router,uint256 amountIn,uint256 amountOut)"
 ] as const;
+
+export const NANO_REBATE_ASIA_HUB_ABI = [
+ "function rebateSwap(uint256 amountIn,uint256 minOut,address[] path,uint256 deadline) returns (uint256)",
+ "function claimCashback() returns (uint256)", "function claimHoldingBonus(uint64 epoch) returns (uint256)",
+ "function publishHolderLoyaltyRoot(uint64 day,bytes32 root)",
+ "function claimHolderLoyalty(uint64 day,uint256 amount,bytes32[] proof)",
+ "function createEnvelope(bool nativeAsset,uint256 amount,uint32 maxClaims,uint64 expiry) payable returns (uint256)",
+ "function claimEnvelope(uint256 id)", "function refundExpiredEnvelope(uint256 id)",
+ "function setRewardReserveSource(address source)", "function notifyRewardsFunded(uint256 amount)",
+ "function setKeeper(address keeper,bool allowed)", "function setRouter(address router,bool allowed)",
+ "function rebalanceSwap(address router,address tokenIn,address tokenOut,uint256 amountIn,uint256 minAmountOut,uint256 deadline) returns (uint256)",
+ "event RebateSwap(address indexed user,uint256 volumeUsdE8,uint256 feeEquivalentNano)",
+ "event CashbackClaimed(address indexed user,uint64 indexed epoch,uint256 nanoAmount,uint256 volumeUsdE8)",
+ "event HoldingBonusClaimed(address indexed user,uint64 indexed epoch,uint256 nanoAmount,uint256 volumeUsdE8)",
+ "event HolderLoyaltyRootPublished(uint64 indexed day,bytes32 root)", "event HolderLoyaltyClaimed(address indexed holder,uint64 indexed day,uint256 amount)",
+ "event EnvelopeCreated(uint256 indexed id,address indexed creator,address asset,uint256 amount,uint32 maxClaims,uint64 expiry,bool nativeAsset)",
+ "event EnvelopeClaimed(uint256 indexed id,address indexed recipient,uint256 amount)", "event EnvelopeRefunded(uint256 indexed id,address indexed creator,uint256 amount)"
+] as const;
