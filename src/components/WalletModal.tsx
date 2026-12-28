@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { QRCodeSVG } from 'qrcode.react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -23,7 +22,6 @@ import {
 import { getRankFromXp, useNanoSwap } from '../context/NanoSwapContext';
 import { matchDiscoveredWallet, SupportedChainId } from '../services/web3Service';
 import {
-  buildWalletConnectUri,
   getDappDeepLink,
   isMobileBrowser,
   WALLET_DIRECTORY,
@@ -50,7 +48,6 @@ export const WalletModal: React.FC = () => {
   } = useNanoSwap();
 
   const [copied, setCopied] = useState(false);
-  const [uriCopied, setUriCopied] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [showMoreExpanded, setShowMoreExpanded] = useState(true);
   const [connectingId, setConnectingId] = useState<string | null>(null);
@@ -181,7 +178,6 @@ export const WalletModal: React.FC = () => {
     );
   };
 
-  const fallbackWcUri = fallbackEntry ? buildWalletConnectUri(fallbackEntry.id) : '';
   const fallbackDeepLink = fallbackEntry ? getDappDeepLink(fallbackEntry) : null;
 
   return (
@@ -229,7 +225,7 @@ export const WalletModal: React.FC = () => {
                   </h3>
                   <p className="text-xs text-slate-400">
                     {fallbackEntry
-                      ? 'Scan QR on mobile or install the official extension'
+                      ? 'Open the official wallet app or install its browser extension'
                       : `${WALLET_DIRECTORY.length} Wallets · EIP-6963 · BNB Smart Chain (56 / 97)`}
                   </p>
                 </div>
@@ -247,57 +243,21 @@ export const WalletModal: React.FC = () => {
             {fallbackEntry ? (
               <div className="space-y-5 py-1">
                 <div className="flex flex-col sm:flex-row items-center gap-5 p-5 rounded-2xl bg-[#050912] border border-[#00F5D4]/30">
-                  <div className="p-3.5 rounded-2xl bg-white shadow-[0_0_28px_-6px_rgba(0,245,212,0.55)] shrink-0">
-                    <QRCodeSVG
-                      value={fallbackWcUri}
-                      size={168}
-                      bgColor="#FFFFFF"
-                      fgColor="#050912"
-                      level="M"
-                    />
-                  </div>
-                  <div className="flex-1 space-y-3 text-center sm:text-left">
-                    <div className="flex items-center justify-center sm:justify-start gap-2.5">
-                      <WalletBrandIcon entry={fallbackEntry} size={36} />
-                      <div>
-                        <p className="font-display font-bold text-base text-white">
-                          Scan with {fallbackEntry.name} on your Phone
-                        </p>
-                        <p className="text-xs text-slate-400">WalletConnect v2 Instant Pairing</p>
-                      </div>
-                    </div>
-                    <p className="text-xs text-slate-300 leading-relaxed">
-                      Open <strong>{fallbackEntry.name}</strong> on your phone, tap the QR scanner icon, and scan this code to connect directly to NanoSwap on BNB Smart Chain.
+                  <WalletBrandIcon entry={fallbackEntry} size={52} />
+                  <div className="flex-1 space-y-2 text-center sm:text-left">
+                    <p className="font-display font-bold text-base text-white">
+                      {fallbackEntry.name} was not detected in this browser
                     </p>
-                    <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                      <button
-                        onClick={() => {
-                          navigator.clipboard?.writeText(fallbackWcUri);
-                          setUriCopied(true);
-                          pushToast({
-                            title: 'Pairing URI Copied',
-                            description: `Paste inside ${fallbackEntry.name} WalletConnect input.`,
-                            variant: 'success',
-                          });
-                          setTimeout(() => setUriCopied(false), 1800);
-                        }}
-                        className="px-3.5 py-2 rounded-xl border border-[#00F5D4]/40 bg-[#00F5D4]/10 hover:bg-[#00F5D4]/20 text-xs font-semibold text-[#00F5D4] inline-flex items-center gap-1.5"
-                      >
-                        {uriCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                        {uriCopied ? 'Copied URI' : 'Copy WC URI'}
-                      </button>
-                      {fallbackDeepLink && !fallbackEntry.isWalletConnect && (
-                        <a
-                          href={fallbackDeepLink}
-                          className="px-3.5 py-2 rounded-xl border border-[#39FF14]/40 bg-[#39FF14]/12 hover:bg-[#39FF14]/20 text-xs font-semibold text-[#39FF14] inline-flex items-center gap-1.5"
-                        >
-                          <Smartphone className="w-3.5 h-3.5" /> Open Mobile App
-                        </a>
-                      )}
-                    </div>
+                    <p className="text-xs text-slate-300 leading-relaxed">
+                      Open NanoSwap in {fallbackEntry.name}'s built-in DApp browser, or install and unlock its official browser extension. Then select Rescan to connect through its injected provider. NanoSwap will not display a fabricated WalletConnect QR code.
+                    </p>
+                    {fallbackEntry.deepLinkScheme && isMobileBrowser() && (
+                      <a href={fallbackDeepLink || undefined} className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#00F5D4] hover:underline">
+                        <Smartphone className="w-3.5 h-3.5" /> Open {fallbackEntry.name}
+                      </a>
+                    )}
                   </div>
                 </div>
-
                 {/* Direct Download / Web Portal CTA */}
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                   <a
@@ -517,7 +477,7 @@ export const WalletModal: React.FC = () => {
 
                 {filteredWallets.length === 0 && (
                   <div className="py-8 text-center text-sm text-slate-400">
-                    No wallets match &ldquo;{searchQuery}&rdquo;. Try WalletConnect to pair 300+ wallets.
+                    No compatible injected wallet matches &ldquo;{searchQuery}&rdquo;. Open NanoSwap in a wallet DApp browser or install a supported extension.
                   </div>
                 )}
               </>
