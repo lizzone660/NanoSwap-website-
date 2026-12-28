@@ -1,0 +1,254 @@
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { BrowserProvider, Contract, JsonRpcProvider, formatUnits, parseUnits } from 'ethers';
+import { Activity, ArrowUpRight, CheckCircle2, CircleAlert, Coins, Cpu, ShieldCheck, Wallet } from 'lucide-react';
+import { useNanoSwap } from '../context/NanoSwapContext';
+import type { Eip1193Provider } from '../services/web3Service';
+import { getDeployedForChain, getRpcUrl, isContractDeployed, ZERO_ADDRESS } from '../config/web3Config';
+import { ERC20_ABI } from '../abi/dex';
+import { NANO_LAUNCHPAD_ABI } from '../abi/launchpad';
+import { NANO_BONDING_CURVE_ABI } from '../abi/bondingCurve';
+
+export type ProtocolHubTab = 'launchpad' | 'defi' | 'socialfi' | 'commerce' | 'telemetry';
+
+type ContractKey = 'nanoLaunchpad' | 'nanoDexRouter' | 'nanoDexFactory' | 'nanoMMVault' | 'nanoArenaStaking' | 'nanoSmartOrders' | 'nanoCreatorSuite' | 'defiVaultsV2' | 'socialFiV2' | 'commerceB2BV2';
+
+const MODULES = {
+  defi: [
+    ['MEV rebate swap', '50% beneficiary / 50% treasury', 'submitMevBid'],
+    ['EIP-712 gasless swap', '0.25% relayer fee · nonce protected', 'executeGaslessSwap'],
+    ['LP auto-compounding', '3% fee on both compounded assets', 'compoundLpRewards'],
+    ['Oracle lending', '40% max LTV · 65% liquidation threshold', 'depositCollateral · borrow · repay · withdrawCollateral · liquidate'],
+    ['Covered calls', '0.50% options fee · escrowed collateral', 'writeCoveredCall · purchaseCoveredCall · exerciseCoveredCall'],
+  ],
+  socialfi: [
+    ['Social launch', '$2 USD registration fee', 'createSocialLaunch'],
+    ['Trading tournaments', '$5 entry · 10% protocol fee', 'createTournament · joinTournament · closeTournament'],
+    ['Signal rooms', '15% subscription fee', 'createSignalRoom · subscribeSignalRoom'],
+    ['Bilateral OTC escrow', '0.50% on quote and token legs', 'openOtcEscrow · releaseOtcEscrow'],
+    ['Payroll streaming', '0.25% stream fee', 'createPaymentStream · withdrawStream'],
+  ],
+  commerce: [
+    ['Embeddable swap widget', '0.05% routing fee', 'widgetSwap'],
+    ['Affiliate dashboard', '0.50%–1.50% payout rate', 'payAffiliate'],
+    ['Merchant auto-swap', '0.50% fee · merchant allowlist', 'setMerchant · merchantAutoSwap'],
+    ['Reputation SBT', '$2 USD · soulbound credential', 'mintReputationSbt · ownerOf'],
+    ['White-label licensing', '$200–$1,000 USD · 30–365 days', 'purchaseWhiteLabel'],
+  ],
+} as const;
+
+const ZERO = ZERO_ADDRESS;
+const addressFor = (chain: Record<string, any>, key: ContractKey): string => {
+  const direct = chain[key];
+  if (typeof direct === 'string') return direct;
+  if (key === 'defiVaultsV2') return chain.v2?.defiVaultsV2 ?? ZERO;
+  if (key === 'socialFiV2') return chain.v2?.socialFiV2 ?? ZERO;
+  if (key === 'commerceB2BV2') return chain.v2?.commerceB2BV2 ?? ZERO;
+  return ZERO;
+};
+
+function Metric({ label, value, accent = 'cyan' }: { label: string; value: string; accent?: 'cyan' | 'green' | 'amber' }) {
+  const color = accent === 'green' ? 'text-[#39FF14]' : accent === 'amber' ? 'text-[#FFBE0B]' : 'text-[#00F5D4]';
+  return <div className="rounded-xl border border-white/10 bg-black/20 px-3 py-2"><div className="text-[10px] uppercase tracking-wider text-slate-500">{label}</div><div className={`mt-1 font-mono-num text-sm font-semibold ${color}`}>{value}</div></div>;
+}
+
+function ModuleGrid({ kind, chain }: { kind: 'defi' | 'socialfi' | 'commerce'; chain: Record<string, any> }) {
+  const key: ContractKey = kind === 'defi' ? 'defiVaultsV2' : kind === 'socialfi' ? 'socialFiV2' : 'commerceB2BV2';
+  const address = addressFor(chain, key);
+  const configured = isContractDeployed(address);
+  return <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+    {MODULES[kind].map(([name, fee, methods], index) => <article key={name} className="glass-panel rounded-2xl p-4 min-w-0">
+      <div className="flex items-start justify-between gap-3"><div><div className="text-[10px] font-mono-num text-slate-500">MODULE {String(index + 1).padStart(2, '0')}</div><h3 className="mt-1 font-display text-base font-semibold text-white">{name}</h3></div><span className={`rounded-full border px-2 py-1 text-[9px] font-mono-num ${configured ? 'border-[#39FF14]/30 text-[#39FF14]' : 'border-[#FFBE0B]/30 text-[#FFBE0B]'}`}>{configured ? 'ADDRESS SET' : 'AWAITING DEPLOY'}</span></div>
+      <p className="mt-2 text-xs text-slate-300">{fee}</p>
+      <div className="mt-3 rounded-lg bg-black/25 p-2 text-[10px] leading-5 text-slate-400 font-mono-num break-words">{methods}</div>
+      {configured ? <a href={`https://${chain.explorerUrl?.includes('testnet') ? 'testnet.' : ''}bscscan.com/address/${address}`} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1 text-xs text-[#00F5D4] hover:underline">Contract <ArrowUpRight className="h-3 w-3" /></a> : <p className="mt-3 text-[10px] text-slate-500">ABI is integrated. Add the verified deployment address to enable on-chain actions.</p>}
+    </article>)}
+  </div>;
+}
+
+export function ProtocolHubPage({ activeTab = 'launchpad', onTabChange }: { activeTab?: ProtocolHubTab; onTabChange?: (tab: ProtocolHubTab) => void }) {
+  const { wallet, bnbPriceUsd, pushToast } = useNanoSwap();
+  const chain = useMemo(() => getDeployedForChain(wallet.chainId) as Record<string, any>, [wallet.chainId]);
+  const [created, setCreated] = useState(0);
+  const [promoCount, setPromoCount] = useState(200);
+  const [minPromo, setMinPromo] = useState('0');
+  const [minStandard, setMinStandard] = useState('0');
+  const [tokenName, setTokenName] = useState('');
+  const [tokenSymbol, setTokenSymbol] = useState('');
+  const [supply, setSupply] = useState('1000000000');
+  const [devBuy, setDevBuy] = useState('0.02');
+  const [selectedMask, setSelectedMask] = useState(7);
+  const [curveAddress, setCurveAddress] = useState('');
+  const [tokenAddress, setTokenAddress] = useState('');
+  const [reserve, setReserve] = useState('0');
+  const [buyAmount, setBuyAmount] = useState('0.05');
+  const [sellAmount, setSellAmount] = useState('1000');
+  const [busy, setBusy] = useState(false);
+  const launchpadAddress = addressFor(chain, 'nanoLaunchpad');
+  const curveProgress = Math.min(100, Number(reserve) / 24 * 100);
+  const selectedVenues = [{ bit: 1, label: 'NanoSwap' }, { bit: 2, label: 'PancakeSwap' }, { bit: 4, label: 'Biswap' }];
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      if (!isContractDeployed(launchpadAddress)) return;
+      try {
+        const provider = new JsonRpcProvider(getRpcUrl(wallet.chainId));
+        const launchpad = new Contract(launchpadAddress, NANO_LAUNCHPAD_ABI, provider);
+        const [count, promos, promoMin, standardMin] = await Promise.all([
+          launchpad.totalCreated(), launchpad.PROMO_COUNT(),
+          launchpad.minimumPromoDevBuyWei(), launchpad.minimumDevBuyWei(),
+        ]);
+        if (!cancelled) {
+          setCreated(Number(count)); setPromoCount(Number(promos));
+          setMinPromo(formatUnits(promoMin, 18)); setMinStandard(formatUnits(standardMin, 18));
+        }
+      } catch (error) {
+        if (!cancelled) pushToast({ title: 'Launchpad read unavailable', description: error instanceof Error ? error.message : 'RPC read failed', variant: 'warning' });
+      }
+    };
+    void load();
+    return () => { cancelled = true; };
+  }, [launchpadAddress, wallet.chainId]);
+
+  const connectSigner = async () => {
+    const injected = (window as Window & { ethereum?: Eip1193Provider }).ethereum;
+    if (!injected) throw new Error('No injected EVM wallet detected.');
+    const provider = new BrowserProvider(injected as any);
+    const network = await provider.getNetwork();
+    if (Number(network.chainId) !== wallet.chainId) throw new Error(`Wallet is on chain ${network.chainId}; switch to ${wallet.chainId}.`);
+    return { provider, signer: await provider.getSigner() };
+  };
+
+  const createToken = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!isContractDeployed(launchpadAddress)) { pushToast({ title: 'Launchpad not deployed', description: 'Configure the verified NanoLaunchpad address before launching.', variant: 'warning' }); return; }
+    if (!tokenName.trim() || !tokenSymbol.trim() || Number(devBuy) <= 0) return;
+    setBusy(true);
+    try {
+      const { signer } = await connectSigner();
+      const launchpad = new Contract(launchpadAddress, NANO_LAUNCHPAD_ABI, signer);
+      const index = created + 1;
+      const minimum = index <= promoCount ? await launchpad.minimumPromoDevBuyWei() : await launchpad.minimumDevBuyWei();
+      const value = parseUnits(devBuy, 18);
+      if (value < minimum) throw new Error(`Initial creator purchase is below the on-chain minimum of ${formatUnits(minimum, 18)} BNB.`);
+      const tx = await launchpad.createTokenWithDexSelection(
+        tokenName.trim(), tokenSymbol.trim().toUpperCase(), parseUnits(supply, 18),
+        0, 0, 200, selectedMask, { value }
+      );
+      const receipt = await tx.wait();
+      if (!receipt) throw new Error('Transaction receipt was not returned by the RPC.');
+      let found = false;
+      for (const log of receipt.logs) {
+        try {
+          const parsed = launchpad.interface.parseLog(log);
+          if (parsed?.name === 'CurveCreated') {
+            setTokenAddress(String(parsed.args.token)); setCurveAddress(String(parsed.args.curve)); found = true;
+          }
+        } catch { /* unrelated log */ }
+      }
+      setCreated(index);
+      pushToast({ title: 'Launch confirmed', description: found ? 'Token and curve addresses indexed from CurveCreated.' : 'Transaction confirmed. Refresh launchpad events to resolve its curve.', variant: 'success', txHash: tx.hash });
+    } catch (error) {
+      pushToast({ title: 'Launch transaction failed', description: error instanceof Error ? error.message : 'Wallet transaction failed', variant: 'error' });
+    } finally { setBusy(false); }
+  };
+
+  const buyCurve = async () => {
+    if (!isContractDeployed(curveAddress)) return;
+    setBusy(true);
+    try {
+      const { signer } = await connectSigner();
+      const curve = new Contract(curveAddress, NANO_BONDING_CURVE_ABI, signer);
+      const amount = parseUnits(buyAmount, 18);
+      const quote = await curve.quoteBuy(amount) as bigint;
+      const tx = await curve.buyFor(wallet.address, quote * 98n / 100n, { value: amount });
+      await tx.wait();
+      const currentReserve = await curve.reserveWei() as bigint;
+      setReserve(formatUnits(currentReserve, 18));
+      pushToast({ title: 'Curve buy confirmed', description: 'buyFor() executed for the connected wallet.', variant: 'success', txHash: tx.hash });
+    } catch (error) {
+      pushToast({ title: 'Curve buy failed', description: error instanceof Error ? error.message : 'Transaction failed', variant: 'error' });
+    } finally { setBusy(false); }
+  };
+
+  const sellCurve = async () => {
+    if (!isContractDeployed(curveAddress) || !isContractDeployed(tokenAddress)) return;
+    setBusy(true);
+    try {
+      const { signer } = await connectSigner();
+      const token = new Contract(tokenAddress, ERC20_ABI, signer);
+      const amount = parseUnits(sellAmount, 18);
+      const allowance = await token.allowance(wallet.address, curveAddress) as bigint;
+      if (allowance < amount) { const approval = await token.approve(curveAddress, amount); await approval.wait(); }
+      const curve = new Contract(curveAddress, NANO_BONDING_CURVE_ABI, signer);
+      const quote = await curve.quoteSell(amount) as bigint;
+      const tx = await curve.sell(amount, quote * 98n / 100n);
+      await tx.wait();
+      const currentReserve = await curve.reserveWei() as bigint;
+      setReserve(formatUnits(currentReserve, 18));
+      pushToast({ title: 'Curve sell confirmed', description: 'sell() executed after ERC-20 approval.', variant: 'success', txHash: tx.hash });
+    } catch (error) {
+      pushToast({ title: 'Curve sell failed', description: error instanceof Error ? error.message : 'Transaction failed', variant: 'error' });
+    } finally { setBusy(false); }
+  };
+
+  const readCurve = async () => {
+    if (!isContractDeployed(curveAddress)) return;
+    try {
+      const provider = new JsonRpcProvider(getRpcUrl(wallet.chainId));
+      const curve = new Contract(curveAddress, NANO_BONDING_CURVE_ABI, provider);
+      const [currentReserve, graduated] = await Promise.all([curve.reserveWei(), curve.graduated()]);
+      setReserve(formatUnits(currentReserve, 18));
+      if (graduated) pushToast({ title: 'Curve graduated', description: 'This curve has completed its 24 BNB reserve target.', variant: 'success' });
+    } catch (error) { pushToast({ title: 'Curve read failed', description: error instanceof Error ? error.message : 'RPC read failed', variant: 'warning' }); }
+  };
+
+  const tabs: Array<{ id: ProtocolHubTab; label: string }> = [
+    { id: 'launchpad', label: 'Launchpad + Tri-DEX' }, { id: 'defi', label: 'DeFi V2' },
+    { id: 'socialfi', label: 'SocialFi V2' }, { id: 'commerce', label: 'Commerce V2' }, { id: 'telemetry', label: 'Telemetry' },
+  ];
+
+  return <div className="mx-auto w-full max-w-[1440px] space-y-5 px-4 py-5 sm:px-6">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div><div className="font-mono-num text-[10px] uppercase tracking-[0.24em] text-[#00F5D4]">NanoSwap Protocol Console</div><h1 className="mt-1 font-display text-2xl font-bold text-white sm:text-3xl">V1 / V2 Integration Hub</h1></div>
+      <div className="flex flex-wrap gap-2"><span className="rounded-full border border-[#39FF14]/25 bg-[#39FF14]/10 px-3 py-1.5 text-[10px] font-mono-num text-[#39FF14]">PROMO {promoCount}</span><span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[10px] font-mono-num text-slate-300">BSC · {wallet.chainId}</span></div>
+    </div>
+    <div className="flex gap-2 overflow-x-auto overscroll-x-contain pb-1" role="tablist" aria-label="Protocol modules">
+      {tabs.map(tab => <button key={tab.id} role="tab" aria-selected={activeTab === tab.id} onClick={() => onTabChange?.(tab.id)} className={`shrink-0 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${activeTab === tab.id ? 'border-[#00F5D4]/50 bg-[#00F5D4]/10 text-[#00F5D4]' : 'border-white/10 bg-white/[0.03] text-slate-400 hover:text-white'}`}>{tab.label}</button>)}
+    </div>
+
+    {activeTab === 'launchpad' && <section className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Metric label="Promotional launches" value={`${Math.max(0, promoCount - created)} / ${promoCount} remaining`} accent="green" />
+        <Metric label="Next launch index" value={String(created + 1)} />
+        <Metric label="Fixed graduation reserve" value="24.00 BNB" accent="amber" />
+        <Metric label="USD estimate" value={`$${(24 * bnbPriceUsd).toLocaleString(undefined, { maximumFractionDigits: 0 })}`} />
+      </div>
+      <div className="grid gap-4 xl:grid-cols-[1.05fr_0.95fr]">
+        <form onSubmit={createToken} className="glass-panel-cyan rounded-2xl p-4 sm:p-5 space-y-4">
+          <div className="flex items-center justify-between gap-2"><h2 className="font-display text-lg font-semibold text-white">Create curve token</h2><span className="rounded-full border border-[#39FF14]/30 px-2 py-1 text-[9px] font-mono-num text-[#39FF14]">ANTI-SNIPE ACTIVE</span></div>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="text-xs text-slate-400">Token name<input required value={tokenName} onChange={e => setTokenName(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-[#00F5D4]/50" /></label>
+            <label className="text-xs text-slate-400">Ticker<input required maxLength={10} value={tokenSymbol} onChange={e => setTokenSymbol(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm uppercase text-white outline-none focus:border-[#00F5D4]/50" /></label>
+            <label className="text-xs text-slate-400">Total supply<input required type="number" min="1" value={supply} onChange={e => setSupply(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none" /></label>
+            <label className="text-xs text-slate-400">Creator initial buy (BNB)<input required type="number" min="0.000001" step="0.000001" value={devBuy} onChange={e => setDevBuy(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none" /></label>
+          </div>
+          <div><div className="mb-2 flex items-center justify-between"><span className="text-xs font-semibold text-slate-300">Graduation venues · bitmask {selectedMask}</span><span className="text-[10px] text-[#00F5D4]">Equal reserve split</span></div><div className="grid grid-cols-3 gap-2">{selectedVenues.map(v => <button type="button" key={v.bit} onClick={() => setSelectedMask(mask => mask ^ v.bit)} className={`rounded-xl border px-2 py-3 text-xs font-semibold ${selectedMask & v.bit ? 'border-[#00F5D4]/50 bg-[#00F5D4]/10 text-[#00F5D4]' : 'border-white/10 bg-black/20 text-slate-500'}`}>{v.label}<span className="mt-1 block text-[9px] opacity-70">{selectedMask & v.bit ? 'Included' : 'Excluded'}</span></button>)}</div><p className="mt-2 text-[10px] text-slate-500">1 NanoSwap · 2 PancakeSwap · 4 Biswap · 7 all three. Selected venues receive equal reserve shares. LP recipient is the dead address.</p></div>
+          <div className="grid grid-cols-2 gap-2"><Metric label="Promo initial buy minimum" value={minPromo === '0' ? '$25 equivalent' : `${Number(minPromo).toFixed(5)} BNB`} /><Metric label="Standard initial buy minimum" value={minStandard === '0' ? '$10 equivalent' : `${Number(minStandard).toFixed(5)} BNB`} /></div>
+          <button disabled={busy || selectedMask === 0 || !isContractDeployed(launchpadAddress)} className="led-btn-primary w-full rounded-xl py-3 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-40">{busy ? 'Confirming wallet transaction…' : isContractDeployed(launchpadAddress) ? 'Create token on BSC' : 'Launchpad address not configured'}</button>
+          {!isContractDeployed(launchpadAddress) && <p className="text-[10px] text-[#FFBE0B]">This is a deployment gate, not a simulated launch. Configure the verified address before enabling transactions.</p>}
+        </form>
+        <div className="space-y-4">
+          <div className="glass-panel rounded-2xl p-4 space-y-3"><h2 className="font-display text-lg font-semibold text-white">Curve intelligence</h2><div className="flex items-end justify-between"><span className="text-xs text-slate-400">24 BNB graduation progress</span><span className="font-mono-num text-sm text-[#00F5D4]">{curveProgress.toFixed(2)}%</span></div><div className="h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-[#00F5D4] to-[#39FF14]" style={{ width: `${curveProgress}%` }} /></div><div className="flex justify-between text-xs font-mono-num text-slate-400"><span>{Number(reserve).toFixed(4)} BNB</span><span>24.0000 BNB</span></div><p className="text-[10px] text-slate-500">USD estimate is indicative and uses the app's current BNB price feed. Contract graduation is denominated in BNB.</p></div>
+          <div className="glass-panel-violet rounded-2xl p-4"><h2 className="font-display text-base font-semibold text-white">Anti-snipe controls</h2><div className="mt-3 grid grid-cols-2 gap-2"><Metric label="Ignition window" value="5 blocks" accent="amber" /><Metric label="Non-creator buy cap" value="2% supply" accent="amber" /><Metric label="Same-block dump" value="Blocked" accent="green" /><Metric label="Creator minimum" value="$25 / $10" /></div><p className="mt-3 text-[10px] text-slate-400">Creator initial buy is exempt from the cumulative ignition cap. Same-block sell protection applies to all buyers.</p></div>
+          <div className="glass-panel rounded-2xl p-4 space-y-3"><h2 className="font-display text-base font-semibold text-white">Curve trade console</h2><label className="block text-xs text-slate-400">Curve address<input value={curveAddress} onChange={e => setCurveAddress(e.target.value)} placeholder="CurveCreated event address" className="mt-1 w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 font-mono-num text-xs text-white" /></label><label className="block text-xs text-slate-400">Buy amount (BNB)<input value={buyAmount} onChange={e => setBuyAmount(e.target.value)} type="number" min="0.000001" step="0.000001" className="mt-1 w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 font-mono-num text-xs text-white" /></label><div className="flex gap-2"><button onClick={readCurve} disabled={!isContractDeployed(curveAddress)} className="flex-1 rounded-lg border border-white/10 py-2 text-xs text-slate-200 disabled:opacity-40">Read reserve</button><button onClick={buyCurve} disabled={busy || !wallet.connected || !isContractDeployed(curveAddress)} className="flex-1 rounded-lg bg-[#00F5D4]/15 py-2 text-xs font-semibold text-[#00F5D4] disabled:opacity-40">buyFor()</button></div><label className="block text-xs text-slate-400">Sell amount (token units)<input value={sellAmount} onChange={e => setSellAmount(e.target.value)} type="number" min="0.000001" className="mt-1 w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 font-mono-num text-xs text-white" /></label><button onClick={sellCurve} disabled={busy || !wallet.connected || !isContractDeployed(curveAddress) || !isContractDeployed(tokenAddress)} className="w-full rounded-lg bg-rose-500/15 py-2 text-xs font-semibold text-rose-300 disabled:opacity-40">approve + sell()</button>{tokenAddress && <p className="break-all text-[10px] text-slate-500">Token: {tokenAddress}</p>}</div>
+        </div>
+      </div>
+    </section>}
+
+    {activeTab === 'defi' && <section className="space-y-4"><div className="flex items-center gap-2"><Coins className="h-5 w-5 text-[#00F5D4]" /><h2 className="font-display text-xl font-semibold text-white">NanoDeFiVaultsV2</h2></div><ModuleGrid kind="defi" chain={chain} /></section>}
+    {activeTab === 'socialfi' && <section className="space-y-4"><div className="flex items-center gap-2"><Activity className="h-5 w-5 text-[#9D4EDD]" /><h2 className="font-display text-xl font-semibold text-white">NanoSocialFiV2</h2></div><ModuleGrid kind="socialfi" chain={chain} /></section>}
+    {activeTab === 'commerce' && <section className="space-y-4"><div className="flex items-center gap-2"><Wallet className="h-5 w-5 text-[#FFBE0B]" /><h2 className="font-display text-xl font-semibold text-white">NanoCommerceB2BV2</h2></div><ModuleGrid kind="commerce" chain={chain} /><div className="glass-panel rounded-2xl p-4"><h3 className="font-semibold text-white">Widget integration</h3><p className="mt-1 text-xs text-slate-400">The commerce ABI exposes widgetSwap(router, tokenIn, tokenOut, amountIn, minOut, deadline). Use only allowlisted routers and a deadline no more than 300 seconds ahead.</p><code className="mt-3 block break-all rounded-lg bg-black/30 p-3 text-[10px] text-[#00F5D4]">v2.commerceB2BV2 → NanoCommerceB2BV2</code></div></section>}
+    {activeTab === 'telemetry' && <section className="space-y-4"><h2 className="font-display text-xl font-semibold text-white">Ecosystem & Bot Telemetry</h2><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Metric label="Treasury admin" value="50%" accent="green" /><Metric label="NanoSwap LP" value="12.5%" /><Metric label="PancakeSwap LP" value="12.5%" /><Metric label="Biswap LP + MM vault" value="12.5% + 12.5%" /></div><div className="grid gap-3 lg:grid-cols-2"><article className="glass-panel rounded-2xl p-4"><div className="flex items-center gap-2"><Cpu className="h-4 w-4 text-[#00F5D4]" /><h3 className="font-semibold text-white">NanoMMVault</h3></div><p className="mt-2 text-xs text-slate-400">Signed keeper rebalance and Tri-DEX arbitrage ABI is loaded.</p><p className="mt-3 break-all font-mono-num text-[10px] text-slate-500">{addressFor(chain, 'nanoMMVault')}</p><div className="mt-2 flex items-center gap-2 text-[10px] text-[#FFBE0B]"><CircleAlert className="h-3.5 w-3.5" />{isContractDeployed(addressFor(chain, 'nanoMMVault')) ? 'Address configured · live read pending' : 'Deployment address not configured'}</div></article><article className="glass-panel rounded-2xl p-4"><div className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[#39FF14]" /><h3 className="font-semibold text-white">Keeper & Social Bot</h3></div><p className="mt-2 text-xs text-slate-400">Keeper signer is on-chain. Social webhook is a server-side secret and must not be exposed in browser config.</p><div className="mt-3 flex items-center gap-2 text-[10px] text-[#FFBE0B]"><CircleAlert className="h-3.5 w-3.5" />Webhook health not publicly configured</div></article></div><div className="glass-panel rounded-2xl p-4"><h3 className="font-semibold text-white">Treasury routing invariant</h3><p className="mt-2 text-xs text-slate-400">50% Admin · 12.5% NanoSwap LP · 12.5% PancakeSwap LP · 12.5% Biswap LP · 12.5% NanoMMVault. This is the configured 50 / 12.5 × 4 split, not a live balance claim.</p></div></section>}
+  </div>;
+}

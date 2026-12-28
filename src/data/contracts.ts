@@ -109,141 +109,32 @@ contract NanoToken is ERC20, Ownable {
   {
     id: 'nano-launchpad',
     filename: 'NanoLaunchpad.sol',
-    title: 'NanoLaunchpad.sol',
-    subtitle: 'Unified Bonding Curve supporting Fast Memecoin & Manual Custom Token launches with Tri-DEX split.',
-    badge: '250 Free Promo · Tri-DEX Split',
+    title: 'NanoLaunchpad · Production V1',
+    subtitle: 'PROMO_COUNT 200 · createTokenWithDexSelection · five-block anti-snipe · fixed 24 BNB reserve.',
+    badge: '200 Promo · DEX Bitmask',
     compiler: 'Solidity ^0.8.20',
-    code: `// SPDX-License-Identifier: MIT
-pragma solidity ^0.8.20;
-
-import "@openzeppelin/contracts/access/Ownable.sol";
-import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
-
-/**
- * @title NanoLaunchpad
- * @notice Supports both Fast Memecoin and Advanced Manual Custom Token deployments
- *         routed directly onto the bonding curve with 250 free promo slots
- *         and configurable Tri-DEX split migration (default 60/25/15).
- */
-contract NanoLaunchpad is Ownable, ReentrancyGuard {
-    uint256 public constant BPS = 10_000;
-    uint256 public constant PROMO_FREE_SLOTS = 250;
-    uint256 public constant MAX_FREE_PER_WALLET = 2;
-
-    uint256 public totalTokensLaunched;
-    uint256 public postPromoCreationFeeWei = 0;         // $0.00 FREE Forever
-    uint256 public postPromoCurveFeeBps = 25;           // 0.25% (5x cheaper than Pump.fun)
-    uint256 public promoGraduationFeeUsdt = 1.5e18;     // $1.50 USDT (first 250 tokens)
-    uint256 public postPromoGraduationFeeUsdt = 2.0e18; // $2.00 USDT (token #251+)
-
-    address public nanoSwapRouter;
-    address public pancakeRouter;
-    address public biswapRouter;
-    address public treasurySplitter;
-
-    mapping(address => uint256) public freeTokensByWallet;
-    mapping(address => CurveInfo) public curves;
-
-    struct CurveInfo {
-        address creator;
-        uint256 launchIndex;
-        uint256 raisedBnb;
-        uint256 targetBnb;
-        uint8 nanoSharePct;
-        uint8 cakeSharePct;
-        uint8 biswapSharePct;
-        uint8 buyTaxPct;
-        uint8 sellTaxPct;
-        uint8 maxWalletPct;
-        bool isPromo;
-        bool migrated;
-    }
-
-    event TokenLaunched(address indexed token, address indexed creator, uint256 launchIndex, bool isPromo);
-    event CurveTraded(address indexed token, address indexed trader, bool isBuy, uint256 bnbAmount, uint256 feeBnb);
-    event TriDexMigrated(address indexed token, uint256 nanoBnb, uint256 cakeBnb, uint256 biswapBnb);
-
-    constructor(
-        address _nanoSwapRouter,
-        address _pancakeRouter,
-        address _biswapRouter,
-        address _treasurySplitter
-    ) Ownable(msg.sender) {
-        nanoSwapRouter = _nanoSwapRouter;
-        pancakeRouter = _pancakeRouter;
-        biswapRouter = _biswapRouter;
-        treasurySplitter = _treasurySplitter;
-    }
-
-    function launchOnCurve(
-        address tokenAddress,
-        uint256 customTargetBnb,
-        uint8 nanoSharePct,
-        uint8 cakeSharePct,
-        uint8 biswapSharePct,
-        uint8 buyTaxPct,
-        uint8 sellTaxPct,
-        uint8 maxWalletPct
-    ) external payable nonReentrant {
-        require(nanoSharePct + cakeSharePct + biswapSharePct == 100, "Split must sum to 100");
-        require(buyTaxPct <= 5 && sellTaxPct <= 5, "Tax capped at 5%");
-
-        totalTokensLaunched += 1;
-        bool eligibleForPromo = totalTokensLaunched <= PROMO_FREE_SLOTS &&
-            freeTokensByWallet[msg.sender] < MAX_FREE_PER_WALLET;
-        uint256 creationFee = eligibleForPromo ? 0 : postPromoCreationFeeWei;
-        require(msg.value >= creationFee, "Insufficient creation fee");
-
-        if (eligibleForPromo) {
-            freeTokensByWallet[msg.sender] += 1;
-        } else {
-            (bool ok, ) = payable(treasurySplitter).call{value: creationFee}("");
-            require(ok, "Fee transfer failed");
-        }
-
-        curves[tokenAddress] = CurveInfo({
-            creator: msg.sender,
-            launchIndex: totalTokensLaunched,
-            raisedBnb: msg.value - creationFee,
-            targetBnb: customTargetBnb > 0 ? customTargetBnb : 18 ether,
-            nanoSharePct: nanoSharePct,
-            cakeSharePct: cakeSharePct,
-            biswapSharePct: biswapSharePct,
-            buyTaxPct: buyTaxPct,
-            sellTaxPct: sellTaxPct,
-            maxWalletPct: maxWalletPct,
-            isPromo: eligibleForPromo,
-            migrated: false
-        });
-
-        emit TokenLaunched(tokenAddress, msg.sender, totalTokensLaunched, eligibleForPromo);
-    }
-
-    function buyOnCurve(address tokenAddress) external payable nonReentrant {
-        CurveInfo storage c = curves[tokenAddress];
-        require(c.creator != address(0) && !c.migrated, "Curve inactive");
-        uint256 feeBnb = c.isPromo ? 0 : (msg.value * postPromoCurveFeeBps) / BPS;
-        if (feeBnb > 0) {
-            (bool feeOk, ) = payable(treasurySplitter).call{value: feeBnb}("");
-            require(feeOk, "Fee failed");
-        }
-        c.raisedBnb += msg.value - feeBnb;
-        emit CurveTraded(tokenAddress, msg.sender, true, msg.value, feeBnb);
-
-        if (c.raisedBnb >= c.targetBnb) {
-            c.migrated = true;
-            uint256 gradFeeUsdt = c.isPromo ? promoGraduationFeeUsdt : postPromoGraduationFeeUsdt;
-            uint256 deployable = c.raisedBnb;
-            // Graduation fee settled in USDT ($1.50 promo / $2.00 standard)
-            if (gradFeeUsdt > 0) { /* settle via treasurySplitter */ }
-            uint256 nanoBnb = (deployable * c.nanoSharePct) / 100;
-            uint256 cakeBnb = (deployable * c.cakeSharePct) / 100;
-            uint256 biswapBnb = deployable - nanoBnb - cakeBnb;
-            emit TriDexMigrated(tokenAddress, nanoBnb, cakeBnb, biswapBnb);
-        }
-    }
+    code: `// Production interface reference — canonical source: nanoswap-ecosystem @ ad9e0b85.
+contract NanoLaunchpad {
+    uint256 public constant PROMO_COUNT = 200;
+    function totalCreated() external view returns (uint256);
+    function curveCount() external view returns (uint256);
+    function curveFeeBpsForIndex(uint256 index) public pure returns (uint16);
+    function migrationFeeUsdE8ForIndex(uint256 index) public pure returns (uint256);
+    function minimumDevBuyWei() public view returns (uint256);
+    function minimumPromoDevBuyWei() public view returns (uint256);
+    function createToken(string name_, string symbol_, uint256 supply, uint16 buyTax, uint16 sellTax, uint16 maxWalletBps) external payable returns (address token, address curve);
+    function createTokenWithDexSelection(string name_, string symbol_, uint256 supply, uint16 buyTax, uint16 sellTax, uint16 maxWalletBps, uint8 selectedDexMask) external payable returns (address token, address curve);
+    function createTokenFor(address creator, string name_, string symbol_, uint256 supply, uint16 buyTax, uint16 sellTax, uint16 maxWalletBps) external payable returns (address token, address curve);
 }
-`,
+contract NanoBondingCurve {
+    uint256 public constant TARGET_RESERVE = 24 ether;
+    function quoteBuy(uint256 amount) public view returns (uint256);
+    function quoteSell(uint256 amount) public view returns (uint256);
+    function buy(uint256 minTokensOut) external payable returns (uint256);
+    function buyFor(address receiver, uint256 minTokensOut) external payable returns (uint256);
+    function sell(uint256 amount, uint256 minBnbOut) external returns (uint256);
+    function setSelectedDexMask(uint8 mask) external;
+}`,
   },
   {
     id: 'nano-dex-pair',

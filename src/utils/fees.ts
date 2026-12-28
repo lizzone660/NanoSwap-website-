@@ -8,10 +8,10 @@ export function isStablecoinPair(symbolA: string, symbolB: string): boolean {
 
 export const NANOSWAP_FEES = {
   tokenCreationUsd: 0, // FREE Forever
-  curvePromoPct: 0, // First 250 tokens
-  curveStandardPct: 0.25, // Token #251+
-  graduationPromoUsd: 1.5, // First 250 tokens ($1.50 USDT)
-  graduationStandardUsd: 2.0, // Token #251+ ($2.00 USDT)
+  curvePromoPct: 0, // First 200 tokens
+  curveStandardPct: 0.25, // Token #201+
+  graduationPromoUsd: 1.5, // First 200 tokens ($1.50 USDT)
+  graduationStandardUsd: 2.0, // Token #201+ ($2.00 USDT)
   swapStablePct: 0, // USDT/USDC (matching Lighter)
   swapStandardPct: 0.1, // Standard pairs (60% cheaper than PancakeSwap's 0.25%)
 } as const;

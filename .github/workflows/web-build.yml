@@ -1,0 +1,20 @@
+name: NanoSwap web production build
+on:
+  push:
+    branches: [main, integration-v1-v2-tridex]
+  pull_request:
+    branches: [main]
+jobs:
+  production-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+      - name: TypeScript verification
+        run: bun run lint
+      - name: Production Vite build
+        run: bun run build

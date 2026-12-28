@@ -122,14 +122,14 @@ export const INITIAL_DCA_ORDERS: DcaOrder[] = [];
 
 export const INITIAL_PROTOCOL_SETTINGS: ProtocolSettings = {
   treasuryThresholdUsd: 25,
-  promoMaxTokens: 250,
+  promoMaxTokens: 200,
   maxFreePerWallet: 2,
   dexSwapFeeBps: 10, // 0.10% standard pairs
   stableSwapFeeBps: 0, // 0.00% USDT/USDC
   silentFlashLoanFeeBps: 2.5,
   curveFeeAfterPromoBps: 25, // 0.25% post-promo
   tokenCreationFeeUsdAfterPromo: 0, // $0.00 FREE Forever
-  promoMigrationFeeUsd: 1.5, // $1.50 USDT first 250 tokens
-  postPromoMigrationFeeUsd: 2.0, // $2.00 USDT token #251+
+  promoMigrationFeeUsd: 1.5, // $1.50 USDT first 200 tokens
+  postPromoMigrationFeeUsd: 2.0, // $2.00 USDT token #201+
   nanoExternalTaxBps: 100,
 };

@@ -1,0 +1,86 @@
+/** V1 protocol ABIs verified against nanoswap-ecosystem @ ad9e0b85. */
+export const NANO_TOKEN_ABI = [
+ "function name() view returns (string)", "function symbol() view returns (string)", "function decimals() view returns (uint8)",
+ "function totalSupply() view returns (uint256)", "function balanceOf(address) view returns (uint256)",
+ "function allowance(address,address) view returns (uint256)", "function approve(address,uint256) returns (bool)",
+ "function externalDexTaxBps() view returns (uint256)", "function setMigrationController(address)",
+ "function setTreasury(address)", "function setTaxExempt(address,bool)", "function setTaxExemptBatch(address[],bool)",
+ "function setExternalDexPair(address,bool)", "function setNanoSwapPair(address)", "function setProtocolContract(address,bool)",
+ "function setCexWallet(address,bool)", "function setTradingLaunched()", "function enablePostMigration()",
+ "function setBurnPhaseActive(bool)", "function setAutoLiquidityExecutor(address)",
+ "function processAutoLiquidity(address pair,uint256 amount) returns (uint256)",
+ "event MigrationControllerSet(address indexed controller,uint256 reserveTransferred)",
+ "event TradingLaunched(uint256 timestamp)", "event PostMigrationEnabled()",
+ "event BurnPhaseChanged(bool active,uint256 totalSupply)", "event ExternalDexPairSet(address indexed pair,bool enabled)",
+ "event AutoLiquidityExecutorSet(address indexed executor)", "event SwapbackProcessed(address indexed pair,uint256 tokenAmount,uint256 lpBurned)",
+ "event VaultBurned(uint256 indexed txCount,uint256 amount,uint256 totalSupply)"
+] as const;
+
+export const NANO_MIGRATION_CONTROLLER_ABI = [
+ "function nano() view returns (address)", "function developerWallet() view returns (address)",
+ "function nanoRouter() view returns (address)", "function marketReserveVault() view returns (address)",
+ "function mmVault() view returns (address)", "function initializeReserves()",
+ "function setMMVault(address vault)", "function setProjectManagementWallet(address wallet)",
+ "function setRewardsHub(address hub)", "function onBurnCompleted()",
+ "function targetBnbWei() view returns (uint256)", "function quoteBuy(uint256 bnbAmount) view returns (uint256)",
+ "function quoteSell(uint256 nanoAmount) view returns (uint256)",
+ "function buy(uint256 minNanoOut) payable returns (uint256)", "function sell(uint256 nanoAmount,uint256 minBnbOut) returns (uint256)",
+ "function recordTwapObservation()", "function twapPrice() view returns (uint256)",
+ "function stabilizeMarket() returns (uint256 nanoSold,uint256 bnbReceived)",
+ "function liquidityRemaining() view returns (uint256)", "function stabilizationRemaining() view returns (uint256)",
+ "function rewardsRemaining() view returns (uint256)",
+ "event Bought(address indexed buyer,uint256 bnbIn,uint256 nanoOut,uint256 fee)",
+ "event Sold(address indexed seller,uint256 nanoIn,uint256 bnbOut,uint256 fee)",
+ "event CurveFeePaid(uint256 bnbAmount,uint256 usdValue)", "event CurveFeeSplit(uint256 totalFee,uint256 mmVaultAmount,uint256 developerAccrued)",
+ "event Graduated(uint256 bnbPerVenue,uint256 nanoPerVenue,uint256 nanoPriceUsdE18)",
+ "event TwapObserved(uint256 spotPrice,uint256 twapPrice,uint256 elapsed,uint256 samples)",
+ "event Stabilized(uint256 nanoSold,uint256 bnbReceived,uint256 twapPrice,uint256 marketReserve)"
+] as const;
+
+export const NANO_TREASURY_SPLITTER_ABI = [
+ "function adminProfitWallet() view returns (address)", "function nanoToken() view returns (address)",
+ "function usdt() view returns (address)", "function thresholdUsdt() view returns (uint256)",
+ "function nanoMMVault() view returns (address)", "function configureValuation(address router,address wbnb,uint256 slippage)",
+ "function configureAdapters(address nanoAdapter,address pancakeAdapter,address biswapAdapter)",
+ "function setMMVault(address vault)", "function setAdminProfitWallet(address wallet)", "function setThreshold(uint256 value)",
+ "function notifyFee(address asset,uint256 amount)", "function bnbValueUsdt() view returns (uint256)",
+ "function treasuryValueUsdt() view returns (uint256)", "function distributeTreasury()",
+ "event FeeNotified(address indexed source,address indexed asset,uint256 amount)", "event ThresholdSet(uint256 value)",
+ "event ValuationConfigSet(address indexed router,address indexed wrappedNative,uint256 slippageBps)",
+ "event MMVaultSet(address indexed vault)",
+ "event Distributed(uint256 bnbIn,uint256 usdtFromBnb,uint256 usdtTotal,uint256 adminAmount,uint256 nanoAmount,uint256 pancakeAmount,uint256 biswapAmount,uint256 mmVaultAmount)"
+] as const;
+
+export const TRI_DEX_ROUTER_ADAPTER_ABI = [
+ "function router() view returns (address)", "function nano() view returns (address)",
+ "function wbnb() view returns (address)", "function treasury() view returns (address)",
+ "function setSlippageBps(uint16 value)", "function addLiquidityFromTreasury(address asset,uint256 amount,address recipient) returns (uint256 usedAsset,uint256 usedNano)",
+ "function addLiquidityNative(address token,uint256 tokenAmount,address recipient) payable returns (uint256 usedToken,uint256 usedWbnb,uint256 liquidity)",
+ "event TreasuryLiquidity(address indexed asset,uint256 assetUsed,uint256 nanoUsed,address indexed lpRecipient)",
+ "event NativeLiquidity(address indexed token,uint256 tokenUsed,uint256 bnbUsed,address indexed lpRecipient)"
+] as const;
+
+export const NANO_AGGREGATOR_ROUTER_ABI = [
+ "function approvedRouter(address) view returns (bool)", "function setRouter(address router,bool allowed)",
+ "function swap(address router,address tokenIn,address tokenOut,uint256 amountIn,uint256 minOut,address[] path,uint256 deadline) returns (uint256[] amounts)"
+] as const;
+
+export const NANO_LENS_ABI = [
+ "function configure(address nano,address nanoRouter,address pancakeRouter,address biswapRouter,address curve)",
+ "function configureAuthoritativeSources(address launchpad,address migrationController)",
+ "event SourcesConfigured(address indexed nano,address indexed launchpad,address indexed migrationController)"
+] as const;
+
+export const NANO_BOT_ROUTER_ABI = [
+ "function setKeeper(address keeper,bool allowed)", "function setTreasury(address treasury)",
+ "function multiSwap(address[] routers,address[] tokens,uint256[] amounts,uint256 deadline)",
+ "function executeTriArb(address routerA,address routerB,address tokenA,address tokenB,uint256 amountIn,uint256 minProfit,uint256 deadline)",
+ "function createTwapOrder(address tokenIn,address tokenOut,uint256 amountIn,uint256 slices,uint256 interval,uint256 minOut)",
+ "function twapExecute(uint256 orderId)", "function atomicBundleSwap(address router,address tokenIn,address tokenOut,uint256 amountIn,uint256 minOut,uint256 deadline)",
+ "function stealthSwap(address router,address tokenIn,address tokenOut,uint256 amountIn,uint256 minOut,uint256 deadline)",
+ "function relaySwap(address router,address tokenIn,address tokenOut,uint256 amountIn,uint256 minOut,uint256 deadline)",
+ "event BotBundleExecuted(address indexed keeper,uint256 swaps)", "event NearGraduationAlert(address indexed token,uint256 reserve,uint256 target)",
+ "event TwapOrderCreated(uint256 indexed orderId,address indexed owner)", "event TwapSliceExecuted(uint256 indexed orderId,uint256 amountIn,uint256 amountOut)",
+ "event RelaySwap(address indexed user,address indexed router,uint256 amountIn,uint256 amountOut)",
+ "event StealthSwap(address indexed user,address indexed router,uint256 amountIn,uint256 amountOut)"
+] as const;

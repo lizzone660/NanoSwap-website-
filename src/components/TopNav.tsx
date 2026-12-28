@@ -188,11 +188,11 @@ export const TopNav: React.FC = () => {
               <kbd className="text-[10px] font-mono-num px-1.5 py-0.5 rounded bg-white/10 text-slate-300">/</kbd>
             </button>
 
-            {/* 250 Free Curve Promo Trigger */}
+            {/* 200 Free Curve Promo Trigger */}
             <button
               onClick={navigateToLaunchCreator}
               className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-[#39FF14]/35 bg-[#39FF14]/10 text-[#39FF14] text-xs font-mono-num whitespace-nowrap shrink-0 hover:bg-[#39FF14]/18 transition-colors"
-              title="$0.00 FREE Forever creation · 0.00% curve fee for first 250 tokens (then 0.25%) · $1.50 USDT promo graduation"
+              title="$0.00 FREE Forever creation · 0.00% curve fee for first 200 tokens (then 0.25%) · $1.50 USDT promo graduation"
             >
               <Flame className="w-3.5 h-3.5 shrink-0" />
               <span>
@@ -301,7 +301,7 @@ export const TopNav: React.FC = () => {
             <button
               onClick={() => setOnboardingOpen(true)}
               className="hidden xl:flex p-2 rounded-xl border border-white/10 bg-white/[0.03] hover:bg-white/[0.08] text-slate-300 hover:text-white transition-colors"
-              title="How It Works & 250 Promo"
+              title="How It Works & 200 Promo"
               aria-label="How it works"
             >
               <HelpCircle className="w-4 h-4" />
