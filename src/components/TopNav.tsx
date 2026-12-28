@@ -262,7 +262,7 @@ export const TopNav: React.FC = () => {
             {/* Utility Icon Strip */}
             <button
               onClick={() => setWatchlistOpen(true)}
-              className="relative p-2 rounded-xl border border-white/10 bg-white/[0.03] hover:bg-white/[0.08] text-slate-300 hover:text-[#FFBE0B] transition-colors"
+              className="relative hidden p-2 rounded-xl border border-white/10 bg-white/[0.03] hover:bg-white/[0.08] text-slate-300 hover:text-[#FFBE0B] transition-colors sm:inline-flex"
               title="Watchlist (W)"
               aria-label="Open watchlist"
             >
