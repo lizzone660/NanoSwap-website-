@@ -3,7 +3,7 @@ import { BrowserProvider, Contract, JsonRpcProvider, formatUnits, parseUnits } f
 import { Activity, ArrowUpRight, CheckCircle2, CircleAlert, Coins, Cpu, ShieldCheck, Wallet } from 'lucide-react';
 import { useNanoSwap } from '../context/NanoSwapContext';
 import type { Eip1193Provider } from '../services/web3Service';
-import { invokeV2Module } from '../services/protocolService';
+import { invokeV2Module, signGaslessSwap } from '../services/protocolService';
 import { getDeployedForChain, getRpcUrl, isContractDeployed, ZERO_ADDRESS } from '../config/web3Config';
 import { ERC20_ABI } from '../abi/dex';
 import { NANO_LAUNCHPAD_ABI } from '../abi/launchpad';
@@ -64,6 +64,7 @@ function ModuleCard({ name, fee, methods, chain, contractKey }: {
   const [argsJson, setArgsJson] = useState('[]');
   const [valueBnb, setValueBnb] = useState('0');
   const [approvalAmount, setApprovalAmount] = useState('10');
+  const [gasless, setGasless] = useState({ router: '', tokenIn: '', tokenOut: '', amountIn: '', minOut: '', deadline: String(Math.floor(Date.now() / 1000) + 600) });
   const [sending, setSending] = useState(false);
   const address = addressFor(chain, contractKey);
   const configured = isContractDeployed(address);
@@ -83,6 +84,24 @@ function ModuleCard({ name, fee, methods, chain, contractKey }: {
       pushToast({ title: 'Stablecoin approval confirmed', description: `Approved ${approvalAmount} USDT for this V2 module only.`, variant: 'success', txHash: tx.hash });
     } catch (error) {
       pushToast({ title: 'Approval failed', description: error instanceof Error ? error.message : 'Approval transaction failed', variant: 'error' });
+    } finally { setSending(false); }
+  };
+  const createGaslessSignature = async () => {
+    if (!wallet.connected || !configured) return;
+    setSending(true);
+    try {
+      const injected = (window as Window & { ethereum?: Eip1193Provider }).ethereum;
+      if (!injected) throw new Error('No injected EVM wallet detected.');
+      const provider = new BrowserProvider(injected as any);
+      const result = await signGaslessSwap(provider, wallet.chainId, {
+        ...gasless,
+        deadline: Number(gasless.deadline),
+      });
+      setArgsJson(JSON.stringify(result.args));
+      setMethod('executeGaslessSwap');
+      pushToast({ title: 'EIP-712 signature created', description: `Nonce ${result.nonce} signed for the NanoDeFiVaultsV2 domain.`, variant: 'success' });
+    } catch (error) {
+      pushToast({ title: 'Gasless signature failed', description: error instanceof Error ? error.message : 'Typed-data signing failed', variant: 'error' });
     } finally { setSending(false); }
   };
   const execute = async () => {
