@@ -143,7 +143,7 @@ function ModuleGrid({ kind, chain }: { kind: 'defi' | 'socialfi' | 'commerce'; c
 }
 
 export function ProtocolHubPage({ activeTab = 'launchpad', onTabChange }: { activeTab?: ProtocolHubTab; onTabChange?: (tab: ProtocolHubTab) => void }) {
-  const { wallet, bnbPriceUsd, pushToast } = useNanoSwap();
+  const { wallet, bnbPriceUsd, pushToast, launchpadTokens } = useNanoSwap();
   const chain = useMemo(() => getDeployedForChain(wallet.chainId) as Record<string, any>, [wallet.chainId]);
   const [created, setCreated] = useState(0);
   const [promoCount, setPromoCount] = useState(200);
@@ -154,6 +154,9 @@ export function ProtocolHubPage({ activeTab = 'launchpad', onTabChange }: { acti
   const [supply, setSupply] = useState('1000000000');
   const [devBuy, setDevBuy] = useState('0.02');
   const [selectedMask, setSelectedMask] = useState(7);
+  const [creatorBuyTax, setCreatorBuyTax] = useState('0');
+  const [creatorSellTax, setCreatorSellTax] = useState('0');
+  const [discoveryTab, setDiscoveryTab] = useState<'trending' | 'curve' | 'migrated'>('trending');
   const [curveAddress, setCurveAddress] = useState('');
   const [tokenAddress, setTokenAddress] = useState('');
   const [reserve, setReserve] = useState('0');
@@ -165,6 +168,13 @@ export function ProtocolHubPage({ activeTab = 'launchpad', onTabChange }: { acti
   const mmVaultAddress = addressFor(chain, 'nanoMMVault');
   const curveProgress = Math.min(100, Number(reserve) / 24 * 100);
   const selectedVenues = [{ bit: 1, label: 'NanoSwap' }, { bit: 2, label: 'PancakeSwap' }, { bit: 4, label: 'Biswap' }];
+  const selectedDexCount = selectedVenues.filter(v => (selectedMask & v.bit) !== 0).length;
+  const primarySelectedVenue = selectedVenues.find(v => (selectedMask & v.bit) !== 0)?.label ?? 'first selected DEX';
+  const discoveryTokens = useMemo(() => {
+    if (discoveryTab === 'curve') return launchpadTokens.filter(token => !token.migrated).sort((a, b) => b.progress - a.progress);
+    if (discoveryTab === 'migrated') return launchpadTokens.filter(token => token.migrated).sort((a, b) => b.volume24hUsd - a.volume24hUsd);
+    return [...launchpadTokens].sort((a, b) => b.volume24hUsd - a.volume24hUsd || b.marketCapUsd - a.marketCapUsd);
+  }, [launchpadTokens, discoveryTab]);
 
   useEffect(() => {
     let cancelled = false;
@@ -217,6 +227,7 @@ export function ProtocolHubPage({ activeTab = 'launchpad', onTabChange }: { acti
     event.preventDefault();
     if (!isContractDeployed(launchpadAddress)) { pushToast({ title: 'Launchpad not deployed', description: 'Configure the verified NanoLaunchpad address before launching.', variant: 'warning' }); return; }
     if (!tokenName.trim() || !tokenSymbol.trim() || Number(devBuy) <= 0) return;
+    if (![creatorBuyTax, creatorSellTax].every(value => Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= 5)) { pushToast({ title: 'Invalid creator tax', description: 'Creator buy and sell tax must each be between 0% and 5%.', variant: 'error' }); return; }
     setBusy(true);
     try {
       const { signer } = await connectSigner();
@@ -227,7 +238,7 @@ export function ProtocolHubPage({ activeTab = 'launchpad', onTabChange }: { acti
       if (value < minimum) throw new Error(`Initial creator purchase is below the on-chain minimum of ${formatUnits(minimum, 18)} BNB.`);
       const tx = await launchpad.createTokenWithDexSelection(
         tokenName.trim(), tokenSymbol.trim().toUpperCase(), parseUnits(supply, 18),
-        0, 0, 200, selectedMask, { value }
+        Math.round(Number(creatorBuyTax) * 100), Math.round(Number(creatorSellTax) * 100), 200, selectedMask, { value }
       );
       const receipt = await tx.wait();
       if (!receipt) throw new Error('Transaction receipt was not returned by the RPC.');
@@ -321,11 +332,18 @@ export function ProtocolHubPage({ activeTab = 'launchpad', onTabChange }: { acti
       <div className="grid gap-4 xl:grid-cols-[1.05fr_0.95fr]">
         <form onSubmit={createToken} className="glass-panel-cyan rounded-2xl p-4 sm:p-5 space-y-4">
           <div className="flex items-center justify-between gap-2"><h2 className="font-display text-lg font-semibold text-white">Create curve token</h2><span className="rounded-full border border-[#39FF14]/30 px-2 py-1 text-[9px] font-mono-num text-[#39FF14]">ANTI-SNIPE ACTIVE</span></div>
+          <div className="rounded-xl border border-[#00F5D4]/20 bg-[#00F5D4]/[0.05] p-3 space-y-1.5">
+            <p className="text-xs font-semibold text-[#00F5D4]">Immutable protocol DEX tax: 0.80% (80 bps)</p>
+            <p className="text-[10px] text-slate-300">Applied to every registered DEX buy/sell, including when creator tax is 0%. Creator buy/sell tax is optional and capped at 5.00% each.</p>
+            <p className="text-[10px] text-slate-300">{selectedDexCount >= 3 ? `Routing: ${primarySelectedVenue} primary pair → 100% protocol treasury; secondary pairs → 50% treasury / 50% creator.` : 'Routing for 1–2 selected DEXs: 50% protocol treasury / 50% creator on every swap.'}</p>
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <label className="text-xs text-slate-400">Token name<input required value={tokenName} onChange={e => setTokenName(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-[#00F5D4]/50" /></label>
             <label className="text-xs text-slate-400">Ticker<input required maxLength={10} value={tokenSymbol} onChange={e => setTokenSymbol(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm uppercase text-white outline-none focus:border-[#00F5D4]/50" /></label>
             <label className="text-xs text-slate-400">Total supply<input required type="number" min="1" value={supply} onChange={e => setSupply(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none" /></label>
             <label className="text-xs text-slate-400">Creator initial buy (BNB)<input required type="number" min="0.000001" step="0.000001" value={devBuy} onChange={e => setDevBuy(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none" /></label>
+            <label className="text-xs text-slate-400">Creator buy tax (%)<input type="number" min="0" max="5" step="0.01" value={creatorBuyTax} onChange={e => setCreatorBuyTax(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none" /></label>
+            <label className="text-xs text-slate-400">Creator sell tax (%)<input type="number" min="0" max="5" step="0.01" value={creatorSellTax} onChange={e => setCreatorSellTax(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none" /></label>
           </div>
           <div><div className="mb-2 flex items-center justify-between"><span className="text-xs font-semibold text-slate-300">Graduation venues · bitmask {selectedMask}</span><span className="text-[10px] text-[#00F5D4]">Equal reserve split</span></div><div className="grid grid-cols-3 gap-2">{selectedVenues.map(v => <button type="button" key={v.bit} onClick={() => setSelectedMask(mask => mask ^ v.bit)} className={`rounded-xl border px-2 py-3 text-xs font-semibold ${selectedMask & v.bit ? 'border-[#00F5D4]/50 bg-[#00F5D4]/10 text-[#00F5D4]' : 'border-white/10 bg-black/20 text-slate-500'}`}>{v.label}<span className="mt-1 block text-[9px] opacity-70">{selectedMask & v.bit ? 'Included' : 'Excluded'}</span></button>)}</div><p className="mt-2 text-[10px] text-slate-500">1 NanoSwap · 2 PancakeSwap · 4 Biswap · 7 all three. Selected venues receive equal reserve shares. LP recipient is the dead address.</p></div>
           <div className="grid grid-cols-2 gap-2"><Metric label="Promo initial buy minimum" value={minPromo === '0' ? '$25 equivalent' : `${Number(minPromo).toFixed(5)} BNB`} /><Metric label="Standard initial buy minimum" value={minStandard === '0' ? '$10 equivalent' : `${Number(minStandard).toFixed(5)} BNB`} /></div>
@@ -337,6 +355,22 @@ export function ProtocolHubPage({ activeTab = 'launchpad', onTabChange }: { acti
           <div className="glass-panel-violet rounded-2xl p-4"><h2 className="font-display text-base font-semibold text-white">Anti-snipe controls</h2><div className="mt-3 grid grid-cols-2 gap-2"><Metric label="Ignition window" value="5 blocks" accent="amber" /><Metric label="Non-creator buy cap" value="2% supply" accent="amber" /><Metric label="Same-block dump" value="Blocked" accent="green" /><Metric label="Creator minimum" value="$25 / $10" /></div><p className="mt-3 text-[10px] text-slate-400">Creator initial buy is exempt from the cumulative ignition cap. Same-block sell protection applies to all buyers.</p></div>
           <div className="glass-panel rounded-2xl p-4 space-y-3"><h2 className="font-display text-base font-semibold text-white">Curve trade console</h2><label className="block text-xs text-slate-400">Curve address<input value={curveAddress} onChange={e => setCurveAddress(e.target.value)} placeholder="CurveCreated event address" className="mt-1 w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 font-mono-num text-xs text-white" /></label><label className="block text-xs text-slate-400">Buy amount (BNB)<input value={buyAmount} onChange={e => setBuyAmount(e.target.value)} type="number" min="0.000001" step="0.000001" className="mt-1 w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 font-mono-num text-xs text-white" /></label><div className="flex gap-2"><button onClick={readCurve} disabled={!isContractDeployed(curveAddress)} className="flex-1 rounded-lg border border-white/10 py-2 text-xs text-slate-200 disabled:opacity-40">Read reserve</button><button onClick={buyCurve} disabled={busy || !wallet.connected || !isContractDeployed(curveAddress)} className="flex-1 rounded-lg bg-[#00F5D4]/15 py-2 text-xs font-semibold text-[#00F5D4] disabled:opacity-40">buyFor()</button></div><label className="block text-xs text-slate-400">Sell amount (token units)<input value={sellAmount} onChange={e => setSellAmount(e.target.value)} type="number" min="0.000001" className="mt-1 w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 font-mono-num text-xs text-white" /></label><button onClick={sellCurve} disabled={busy || !wallet.connected || !isContractDeployed(curveAddress) || !isContractDeployed(tokenAddress)} className="w-full rounded-lg bg-rose-500/15 py-2 text-xs font-semibold text-rose-300 disabled:opacity-40">approve + sell()</button>{tokenAddress && <p className="break-all text-[10px] text-slate-500">Token: {tokenAddress}</p>}</div>
         </div>
+      </div>
+
+      <div className="glass-panel rounded-2xl p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-display text-lg font-semibold text-white">Token discovery</h2><span className="text-[10px] text-slate-500">Launchpad index · {launchpadTokens.length} tokens</span></div>
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Token discovery feeds">
+          {([{id:'trending',label:'Trending Now'},{id:'curve',label:'On Curve Now'},{id:'migrated',label:'Migrated Tokens'}] as const).map(tab => <button key={tab.id} type="button" role="tab" aria-selected={discoveryTab === tab.id} onClick={() => setDiscoveryTab(tab.id)} className={`rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${discoveryTab === tab.id ? 'border-[#00F5D4]/50 bg-[#00F5D4]/10 text-[#00F5D4]' : 'border-white/10 text-slate-400 hover:text-white'}`}>{tab.label}</button>)}
+        </div>
+        {discoveryTokens.length === 0 ? <p className="rounded-xl border border-white/10 bg-black/20 p-4 text-xs text-slate-500">No tokens are currently indexed in this feed.</p> : <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          {discoveryTokens.slice(0, 9).map(token => <article key={token.id} className="rounded-xl border border-white/10 bg-black/20 p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2"><span className="font-semibold text-white">{token.symbol}</span><span className={`rounded-full px-2 py-1 text-[9px] ${token.migrated ? 'bg-[#9D4EDD]/15 text-[#C77DFF]' : 'bg-[#39FF14]/10 text-[#39FF14]'}`}>{token.migrated ? 'MIGRATED' : 'ON CURVE'}</span></div>
+            <p className="truncate text-xs text-slate-400">{token.name}</p>
+            <div className="grid grid-cols-2 gap-2 text-[10px]"><div><span className="text-slate-500">24h volume</span><p className="font-mono-num text-slate-200">${token.volume24hUsd.toLocaleString(undefined,{maximumFractionDigits:0})}</p></div><div><span className="text-slate-500">Market cap</span><p className="font-mono-num text-slate-200">${token.marketCapUsd.toLocaleString(undefined,{maximumFractionDigits:0})}</p></div></div>
+            <p className="break-all font-mono-num text-[9px] text-slate-600">{token.tokenAddress ?? token.id}</p>
+          </article>)}
+        </div>}
+        <p className="text-[10px] text-slate-500">Trending is ranked by indexed 24-hour volume; curve and migrated feeds are filtered from the launchpad token index.</p>
       </div>
     </section>}
 
