@@ -20,12 +20,18 @@ import { MoreMenu } from './components/MoreMenu';
 import type { NavPage } from './types/nanoswap';
 
 const AppShell: React.FC = () => {
-  const { setActivePage, pendingTx, clearPendingTx, explorerTxUrl, wallet, switchNetwork, t } = useNanoSwap();
+  const { activePage, setActivePage, pendingTx, clearPendingTx, explorerTxUrl, wallet, switchNetwork, t } = useNanoSwap();
   const [primaryTab, setPrimaryTab] = React.useState<PrimaryTab>('trade');
   const [tradeView, setTradeView] = React.useState<'swap' | 'pro-trade'>('swap');
   const [protocolTab, setProtocolTab] = React.useState<ProtocolHubTab>('launchpad');
   const [moreOpen, setMoreOpen] = React.useState(false);
   const [secondaryPage, setSecondaryPage] = React.useState<NavPage | null>(null);
+
+  React.useEffect(() => {
+    if (activePage === 'swap') { setPrimaryTab('trade'); setTradeView('swap'); setSecondaryPage(null); }
+    else if (activePage === 'pro-trade') { setPrimaryTab('trade'); setTradeView('pro-trade'); setSecondaryPage(null); }
+    else if (activePage === 'launchpad') { setPrimaryTab('tokens'); setProtocolTab('launchpad'); setSecondaryPage(null); }
+  }, [activePage]);
 
   const isTestnet = wallet.chainId === 97;
   const isWrongNet = wallet.connected && wallet.chainId !== 56 && wallet.chainId !== 97;
