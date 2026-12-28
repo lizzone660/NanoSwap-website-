@@ -97,3 +97,26 @@ export function protocolContractStatus(chainId: number): Record<ProtocolContract
     return acc;
   }, {} as Record<ProtocolContractKey, { address: string; configured: boolean }>);
 }
+
+export async function signGaslessSwap(
+  provider: BrowserProvider,
+  chainId: number,
+  params: { router: string; tokenIn: string; tokenOut: string; amountIn: string; minOut: string; deadline: number }
+) {
+  const contractAddress = getProtocolAddress(chainId, 'defiVaultsV2');
+  if (!isContractDeployed(contractAddress)) throw new Error('NanoDeFiVaultsV2 address is not configured.');
+  const signer = await provider.getSigner();
+  const user = await signer.getAddress();
+  const contract = new Contract(contractAddress, NANO_DEFI_V2_ABI, provider);
+  const nonce = await contract.nonces(user) as bigint;
+  const domain = { name: 'NanoDeFiVaultsV2', version: '1', chainId, verifyingContract: contractAddress };
+  const types = { GaslessSwap: [
+    { name: 'user', type: 'address' }, { name: 'router', type: 'address' },
+    { name: 'tokenIn', type: 'address' }, { name: 'tokenOut', type: 'address' },
+    { name: 'amountIn', type: 'uint256' }, { name: 'minOut', type: 'uint256' },
+    { name: 'deadline', type: 'uint256' }, { name: 'nonce', type: 'uint256' },
+  ] };
+  const message = { user, ...params, nonce };
+  const signature = await signer.signTypedData(domain, types, message);
+  return { user, nonce: nonce.toString(), signature, args: [user, params.router, params.tokenIn, params.tokenOut, params.amountIn, params.minOut, params.deadline, nonce.toString(), signature] };
+}
