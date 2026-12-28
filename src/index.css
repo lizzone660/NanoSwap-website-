@@ -258,3 +258,12 @@
 @media (max-width: 767px) {
   .app-shell-scroll { padding-bottom: 4.5rem; }
 }
+
+/* Apply scroll-chain isolation to existing drawers, feeds, charts and order panes. */
+.app-shell [class*="overflow-y-auto"],
+.app-shell [class*="overflow-auto"] {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.app-shell [class*="overflow-y-auto"] { touch-action: pan-y; }
+.app-shell [class*="overflow-x-auto"] { overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
