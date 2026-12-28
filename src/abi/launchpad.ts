@@ -17,3 +17,18 @@ export const NANO_LAUNCHPAD_ABI = [
   "event DexSelection(address indexed curve,uint8 selectedDexMask)",
   "event TokenLaunched(address indexed creator,address indexed token,address indexed curve,uint256 index,bool promo,string platformUrl)"
 ] as const;
+
+/** NanoCurveToken fee and DEX-pair registry ABI; synced to NanoBondingCurve.sol. */
+export const NANO_CURVE_TOKEN_ABI = [
+  "function protocolTaxBps() view returns (uint16)",
+  "function buyTaxBps() view returns (uint16)",
+  "function sellTaxBps() view returns (uint16)",
+  "function activeDexPairCount() view returns (uint8)",
+  "function primaryDexPair() view returns (address)",
+  "function registeredWbnb() view returns (address)",
+  "function isDexPair(address pair) view returns (bool)",
+  "function setTaxExempt(address account,bool exempt)",
+  "function setWalletExempt(address account,bool exempt)",
+  "event DexPairRegistered(address indexed pair,address indexed wbnb,uint8 indexed dexIndex,bool primary)",
+  "event TradingTaxCollected(address indexed pair,address indexed trader,uint256 protocolTax,uint256 creatorTax,address treasuryRecipient,address creatorRecipient)"
+] as const;
