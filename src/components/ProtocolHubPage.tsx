@@ -6,7 +6,7 @@ import type { Eip1193Provider } from '../services/web3Service';
 import { invokeV2Module, signGaslessSwap } from '../services/protocolService';
 import { getDeployedForChain, getRpcUrl, isContractDeployed, ZERO_ADDRESS } from '../config/web3Config';
 import { ERC20_ABI } from '../abi/dex';
-import { NANO_LAUNCHPAD_ABI } from '../abi/launchpad';
+import { NANO_CURVE_TOKEN_ABI, NANO_LAUNCHPAD_ABI } from '../abi/launchpad';
 import { NANO_MM_VAULT_ABI } from '../abi/ecosystem';
 import { NANO_BONDING_CURVE_ABI } from '../abi/bondingCurve';
 
@@ -159,6 +159,7 @@ export function ProtocolHubPage({ activeTab = 'launchpad', onTabChange }: { acti
   const [discoveryTab, setDiscoveryTab] = useState<'trending' | 'curve' | 'migrated'>('trending');
   const [curveAddress, setCurveAddress] = useState('');
   const [tokenAddress, setTokenAddress] = useState('');
+  const [tokenFeeInfo, setTokenFeeInfo] = useState<{ protocolTaxBps: number; buyTaxBps: number; sellTaxBps: number; activeDexPairCount: number; primaryDexPair: string } | null>(null);
   const [reserve, setReserve] = useState('0');
   const [keeperSigner, setKeeperSigner] = useState('Not configured');
   const [buyAmount, setBuyAmount] = useState('0.05');
@@ -207,6 +208,23 @@ export function ProtocolHubPage({ activeTab = 'launchpad', onTabChange }: { acti
     if (Number(network.chainId) !== wallet.chainId) throw new Error(`Wallet is on chain ${network.chainId}; switch to ${wallet.chainId}.`);
     return { provider, signer: await provider.getSigner() };
   };
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!isContractDeployed(tokenAddress)) { setTokenFeeInfo(null); return; }
+    const loadTokenFees = async () => {
+      try {
+        const provider = new JsonRpcProvider(getRpcUrl(wallet.chainId));
+        const token = new Contract(tokenAddress, NANO_CURVE_TOKEN_ABI, provider);
+        const [protocolTaxBps, buyTaxBps, sellTaxBps, activeDexPairCount, primaryDexPair] = await Promise.all([
+          token.protocolTaxBps(), token.buyTaxBps(), token.sellTaxBps(), token.activeDexPairCount(), token.primaryDexPair(),
+        ]);
+        if (!cancelled) setTokenFeeInfo({ protocolTaxBps: Number(protocolTaxBps), buyTaxBps: Number(buyTaxBps), sellTaxBps: Number(sellTaxBps), activeDexPairCount: Number(activeDexPairCount), primaryDexPair: String(primaryDexPair) });
+      } catch { if (!cancelled) setTokenFeeInfo(null); }
+    };
+    void loadTokenFees();
+    return () => { cancelled = true; };
+  }, [tokenAddress, wallet.chainId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -353,7 +371,13 @@ export function ProtocolHubPage({ activeTab = 'launchpad', onTabChange }: { acti
         <div className="space-y-4">
           <div className="glass-panel rounded-2xl p-4 space-y-3"><h2 className="font-display text-lg font-semibold text-white">Curve intelligence</h2><div className="flex items-end justify-between"><span className="text-xs text-slate-400">24 BNB graduation progress</span><span className="font-mono-num text-sm text-[#00F5D4]">{curveProgress.toFixed(2)}%</span></div><div className="h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-[#00F5D4] to-[#39FF14]" style={{ width: `${curveProgress}%` }} /></div><div className="flex justify-between text-xs font-mono-num text-slate-400"><span>{Number(reserve).toFixed(4)} BNB</span><span>24.0000 BNB</span></div><p className="text-[10px] text-slate-500">USD estimate is indicative and uses the app's current BNB price feed. Contract graduation is denominated in BNB.</p></div>
           <div className="glass-panel-violet rounded-2xl p-4"><h2 className="font-display text-base font-semibold text-white">Anti-snipe controls</h2><div className="mt-3 grid grid-cols-2 gap-2"><Metric label="Ignition window" value="5 blocks" accent="amber" /><Metric label="Non-creator buy cap" value="2% supply" accent="amber" /><Metric label="Same-block dump" value="Blocked" accent="green" /><Metric label="Creator minimum" value="$25 / $10" /></div><p className="mt-3 text-[10px] text-slate-400">Creator initial buy is exempt from the cumulative ignition cap. Same-block sell protection applies to all buyers.</p></div>
-          <div className="glass-panel rounded-2xl p-4 space-y-3"><h2 className="font-display text-base font-semibold text-white">Curve trade console</h2><label className="block text-xs text-slate-400">Curve address<input value={curveAddress} onChange={e => setCurveAddress(e.target.value)} placeholder="CurveCreated event address" className="mt-1 w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 font-mono-num text-xs text-white" /></label><label className="block text-xs text-slate-400">Buy amount (BNB)<input value={buyAmount} onChange={e => setBuyAmount(e.target.value)} type="number" min="0.000001" step="0.000001" className="mt-1 w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 font-mono-num text-xs text-white" /></label><div className="flex gap-2"><button onClick={readCurve} disabled={!isContractDeployed(curveAddress)} className="flex-1 rounded-lg border border-white/10 py-2 text-xs text-slate-200 disabled:opacity-40">Read reserve</button><button onClick={buyCurve} disabled={busy || !wallet.connected || !isContractDeployed(curveAddress)} className="flex-1 rounded-lg bg-[#00F5D4]/15 py-2 text-xs font-semibold text-[#00F5D4] disabled:opacity-40">buyFor()</button></div><label className="block text-xs text-slate-400">Sell amount (token units)<input value={sellAmount} onChange={e => setSellAmount(e.target.value)} type="number" min="0.000001" className="mt-1 w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 font-mono-num text-xs text-white" /></label><button onClick={sellCurve} disabled={busy || !wallet.connected || !isContractDeployed(curveAddress) || !isContractDeployed(tokenAddress)} className="w-full rounded-lg bg-rose-500/15 py-2 text-xs font-semibold text-rose-300 disabled:opacity-40">approve + sell()</button>{tokenAddress && <p className="break-all text-[10px] text-slate-500">Token: {tokenAddress}</p>}</div>
+          <div className="glass-panel rounded-2xl p-4 space-y-3"><h2 className="font-display text-base font-semibold text-white">Curve trade console</h2><label className="block text-xs text-slate-400">Curve address<input value={curveAddress} onChange={e => setCurveAddress(e.target.value)} placeholder="CurveCreated event address" className="mt-1 w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 font-mono-num text-xs text-white" /></label><label className="block text-xs text-slate-400">Buy amount (BNB)<input value={buyAmount} onChange={e => setBuyAmount(e.target.value)} type="number" min="0.000001" step="0.000001" className="mt-1 w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 font-mono-num text-xs text-white" /></label><div className="flex gap-2"><button onClick={readCurve} disabled={!isContractDeployed(curveAddress)} className="flex-1 rounded-lg border border-white/10 py-2 text-xs text-slate-200 disabled:opacity-40">Read reserve</button><button onClick={buyCurve} disabled={busy || !wallet.connected || !isContractDeployed(curveAddress)} className="flex-1 rounded-lg bg-[#00F5D4]/15 py-2 text-xs font-semibold text-[#00F5D4] disabled:opacity-40">buyFor()</button></div><label className="block text-xs text-slate-400">Sell amount (token units)<input value={sellAmount} onChange={e => setSellAmount(e.target.value)} type="number" min="0.000001" className="mt-1 w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 font-mono-num text-xs text-white" /></label><button onClick={sellCurve} disabled={busy || !wallet.connected || !isContractDeployed(curveAddress) || !isContractDeployed(tokenAddress)} className="w-full rounded-lg bg-rose-500/15 py-2 text-xs font-semibold text-rose-300 disabled:opacity-40">approve + sell()</button>{tokenAddress && <p className="break-all text-[10px] text-slate-500">Token: {tokenAddress}</p>}
+            {tokenFeeInfo && <div className="rounded-xl border border-[#00F5D4]/20 bg-[#00F5D4]/[0.05] p-3 text-[10px] space-y-1.5">
+              <p className="font-semibold text-[#00F5D4]">On-chain token fee analytics</p>
+              <p className="text-slate-300">Immutable protocol baseline: {(tokenFeeInfo.protocolTaxBps / 100).toFixed(2)}% · creator buy: {(tokenFeeInfo.buyTaxBps / 100).toFixed(2)}% · creator sell: {(tokenFeeInfo.sellTaxBps / 100).toFixed(2)}%</p>
+              <p className="text-slate-400">Registered DEX pairs: {tokenFeeInfo.activeDexPairCount} · primary pair: <span className="break-all font-mono-num">{tokenFeeInfo.primaryDexPair}</span></p>
+              <p className="text-slate-500">{tokenFeeInfo.activeDexPairCount >= 3 ? 'Primary pair routes 100% of collected tax to protocol treasury; secondary pairs route 50/50.' : 'Every registered pair currently routes collected tax 50/50 between protocol treasury and creator.'}</p>
+            </div>}</div>
         </div>
       </div>
 
