@@ -103,7 +103,7 @@ export async function signGaslessSwap(
   chainId: number,
   params: { router: string; tokenIn: string; tokenOut: string; amountIn: string; minOut: string; deadline: number }
 ) {
-  const contractAddress = getProtocolAddress(chainId, 'defiVaultsV2');
+  const contractAddress = getProtocolAddress(chainId, 'deFiVaultsV2');
   if (!isContractDeployed(contractAddress)) throw new Error('NanoDeFiVaultsV2 address is not configured.');
   const signer = await provider.getSigner();
   const user = await signer.getAddress();
