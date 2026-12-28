@@ -550,7 +550,12 @@ export const NanoSwapProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const connectRealWallet = useCallback(
     async (walletOption: DiscoveredWallet) => {
       try {
-        const { address, chainId, provider } = await connectEip1193Wallet(walletOption.provider);
+        let { address, chainId, provider } = await connectEip1193Wallet(walletOption.provider);
+        if (chainId !== 56 && chainId !== 97) {
+          const targetChain = DEFAULT_CHAIN_ID;
+          await switchToBscChain(walletOption.provider, targetChain);
+          ({ address, chainId, provider } = await connectEip1193Wallet(walletOption.provider));
+        }
         rawProviderRef.current = walletOption.provider;
         browserProviderRef.current = provider;
 
