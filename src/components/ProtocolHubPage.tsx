@@ -8,9 +8,12 @@ import { getDeployedForChain, getRpcUrl, isContractDeployed, ZERO_ADDRESS } from
 import { ERC20_ABI } from '../abi/dex';
 import { NANO_CURVE_TOKEN_ABI, NANO_LAUNCHPAD_ABI } from '../abi/launchpad';
 import { NANO_MM_VAULT_ABI } from '../abi/ecosystem';
+import { fetchDexScreenerBatch } from '../services/marketDataService';
 import { NANO_BONDING_CURVE_ABI } from '../abi/bondingCurve';
 
 export type ProtocolHubTab = 'launchpad' | 'defi' | 'socialfi' | 'commerce' | 'telemetry';
+
+interface LiveDiscoveryToken { id: string; tokenAddress: string; curveAddress: string; creator: string; name: string; symbol: string; migrated: boolean; volume24hUsd: number; liquidityUsd: number; priceUsd: number; progress: number; }
 
 type ContractKey = 'nanoLaunchpad' | 'nanoDexRouter' | 'nanoDexFactory' | 'nanoMMVault' | 'nanoArenaStaking' | 'nanoSmartOrders' | 'nanoCreatorSuite' | 'deFiVaultsV2' | 'socialFiV2' | 'commerceB2BV2';
 
@@ -143,7 +146,7 @@ function ModuleGrid({ kind, chain }: { kind: 'defi' | 'socialfi' | 'commerce'; c
 }
 
 export function ProtocolHubPage({ activeTab = 'launchpad', onTabChange }: { activeTab?: ProtocolHubTab; onTabChange?: (tab: ProtocolHubTab) => void }) {
-  const { wallet, bnbPriceUsd, pushToast, launchpadTokens } = useNanoSwap();
+  const { wallet, bnbPriceUsd, pushToast } = useNanoSwap();
   const chain = useMemo(() => getDeployedForChain(wallet.chainId) as Record<string, any>, [wallet.chainId]);
   const [created, setCreated] = useState(0);
   const [promoCount, setPromoCount] = useState(200);
@@ -160,6 +163,7 @@ export function ProtocolHubPage({ activeTab = 'launchpad', onTabChange }: { acti
   const [curveAddress, setCurveAddress] = useState('');
   const [tokenAddress, setTokenAddress] = useState('');
   const [tokenFeeInfo, setTokenFeeInfo] = useState<{ protocolTaxBps: number; buyTaxBps: number; sellTaxBps: number; activeDexPairCount: number; primaryDexPair: string } | null>(null);
+  const [liveDiscoveryTokens, setLiveDiscoveryTokens] = useState<LiveDiscoveryToken[]>([]);
   const [reserve, setReserve] = useState('0');
   const [keeperSigner, setKeeperSigner] = useState('Not configured');
   const [buyAmount, setBuyAmount] = useState('0.05');
@@ -172,10 +176,10 @@ export function ProtocolHubPage({ activeTab = 'launchpad', onTabChange }: { acti
   const selectedDexCount = selectedVenues.filter(v => (selectedMask & v.bit) !== 0).length;
   const primarySelectedVenue = selectedVenues.find(v => (selectedMask & v.bit) !== 0)?.label ?? 'first selected DEX';
   const discoveryTokens = useMemo(() => {
-    if (discoveryTab === 'curve') return launchpadTokens.filter(token => !token.migrated).sort((a, b) => b.progress - a.progress);
-    if (discoveryTab === 'migrated') return launchpadTokens.filter(token => token.migrated).sort((a, b) => b.volume24hUsd - a.volume24hUsd);
-    return [...launchpadTokens].sort((a, b) => b.volume24hUsd - a.volume24hUsd || b.marketCapUsd - a.marketCapUsd);
-  }, [launchpadTokens, discoveryTab]);
+    if (discoveryTab === 'curve') return liveDiscoveryTokens.filter(token => !token.migrated).sort((a, b) => b.progress - a.progress);
+    if (discoveryTab === 'migrated') return liveDiscoveryTokens.filter(token => token.migrated).sort((a, b) => b.volume24hUsd - a.volume24hUsd);
+    return [...liveDiscoveryTokens].sort((a, b) => b.volume24hUsd - a.volume24hUsd || b.liquidityUsd - a.liquidityUsd);
+  }, [liveDiscoveryTokens, discoveryTab]);
 
   useEffect(() => {
     let cancelled = false;
@@ -225,6 +229,53 @@ export function ProtocolHubPage({ activeTab = 'launchpad', onTabChange }: { acti
     void loadTokenFees();
     return () => { cancelled = true; };
   }, [tokenAddress, wallet.chainId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!isContractDeployed(launchpadAddress)) { setLiveDiscoveryTokens([]); return; }
+    const loadDiscovery = async () => {
+      try {
+        const provider = new JsonRpcProvider(getRpcUrl(wallet.chainId));
+        const launchpad = new Contract(launchpadAddress, NANO_LAUNCHPAD_ABI, provider);
+        const latestBlock = await provider.getBlockNumber();
+        const fromBlock = Math.max(0, latestBlock - 50000);
+        const logs: any[] = [];
+        for (let start = fromBlock; start <= latestBlock; start += 5000) {
+          const end = Math.min(latestBlock, start + 4999);
+          const chunk = await launchpad.queryFilter(launchpad.filters.CurveCreated(), start, end);
+          logs.push(...chunk);
+        }
+        const recent = logs.sort((a, b) => b.blockNumber - a.blockNumber || b.index - a.index).slice(0, 30);
+        const tokenAddresses = recent.map(log => String(log.args?.token ?? log.args?.[1]));
+        const snapshots = await fetchDexScreenerBatch(tokenAddresses);
+        const indexed = await Promise.all(recent.map(async log => {
+          const args = log.args;
+          const tokenAddress = String(args?.token ?? args?.[1]);
+          const curveAddress = String(args?.curve ?? args?.[2]);
+          const creator = String(args?.creator ?? args?.[0]);
+          const token = new Contract(tokenAddress, ['function name() view returns (string)', 'function symbol() view returns (string)'], provider);
+          const curve = new Contract(curveAddress, NANO_BONDING_CURVE_ABI, provider);
+          const [name, symbol, migrated, reserve, target] = await Promise.all([
+            token.name(), token.symbol(), curve.graduated(), curve.reserveWei(), curve.TARGET_RESERVE(),
+          ]);
+          const market = snapshots[tokenAddress.toLowerCase()];
+          return {
+            id: tokenAddress.toLowerCase(), tokenAddress, curveAddress, creator,
+            name: String(name), symbol: String(symbol), migrated: Boolean(migrated),
+            volume24hUsd: market?.volume24hUsd ?? 0, liquidityUsd: market?.liquidityUsd ?? 0,
+            priceUsd: market?.priceUsd ?? 0,
+            progress: target > 0n ? Math.min(100, Number(reserve * 10000n / target) / 100) : 0,
+          } satisfies LiveDiscoveryToken;
+        }));
+        if (!cancelled) setLiveDiscoveryTokens(indexed);
+      } catch {
+        if (!cancelled) setLiveDiscoveryTokens([]);
+      }
+    };
+    void loadDiscovery();
+    const refreshId = window.setInterval(() => { void loadDiscovery(); }, 60000);
+    return () => { cancelled = true; window.clearInterval(refreshId); };
+  }, [launchpadAddress, wallet.chainId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -382,11 +433,11 @@ export function ProtocolHubPage({ activeTab = 'launchpad', onTabChange }: { acti
       </div>
 
       <div className="glass-panel rounded-2xl p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-display text-lg font-semibold text-white">Token discovery</h2><span className="text-[10px] text-slate-500">Launchpad index · {launchpadTokens.length} tokens</span></div>
+        <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-display text-lg font-semibold text-white">Token discovery</h2><span className="text-[10px] text-slate-500">On-chain launches · {liveDiscoveryTokens.length} indexed · refresh 60s</span></div>
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="Token discovery feeds">
           {([{id:'trending',label:'Trending Now'},{id:'curve',label:'On Curve Now'},{id:'migrated',label:'Migrated Tokens'}] as const).map(tab => <button key={tab.id} type="button" role="tab" aria-selected={discoveryTab === tab.id} onClick={() => setDiscoveryTab(tab.id)} className={`rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${discoveryTab === tab.id ? 'border-[#00F5D4]/50 bg-[#00F5D4]/10 text-[#00F5D4]' : 'border-white/10 text-slate-400 hover:text-white'}`}>{tab.label}</button>)}
         </div>
-        {discoveryTokens.length === 0 ? <p className="rounded-xl border border-white/10 bg-black/20 p-4 text-xs text-slate-500">No tokens are currently indexed in this feed.</p> : <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        {discoveryTokens.length === 0 ? <p className="rounded-xl border border-white/10 bg-black/20 p-4 text-xs text-slate-500">{isContractDeployed(launchpadAddress) ? "No launch events found in the indexed block window, or market RPC is unavailable." : "Configure the deployed NanoLaunchpad address to enable on-chain discovery."}</p> : <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {discoveryTokens.slice(0, 9).map(token => <article key={token.id} className="rounded-xl border border-white/10 bg-black/20 p-3 space-y-2">
             <div className="flex items-center justify-between gap-2"><span className="font-semibold text-white">{token.symbol}</span><span className={`rounded-full px-2 py-1 text-[9px] ${token.migrated ? 'bg-[#9D4EDD]/15 text-[#C77DFF]' : 'bg-[#39FF14]/10 text-[#39FF14]'}`}>{token.migrated ? 'MIGRATED' : 'ON CURVE'}</span></div>
             <p className="truncate text-xs text-slate-400">{token.name}</p>
@@ -394,7 +445,7 @@ export function ProtocolHubPage({ activeTab = 'launchpad', onTabChange }: { acti
             <p className="break-all font-mono-num text-[9px] text-slate-600">{token.tokenAddress ?? token.id}</p>
           </article>)}
         </div>}
-        <p className="text-[10px] text-slate-500">Trending is ranked by indexed 24-hour volume; curve and migrated feeds are filtered from the launchpad token index.</p>
+        <p className="text-[10px] text-slate-500">Trending is ranked by DexScreener 24-hour volume; curve and migrated feeds are read from on-chain CurveCreated events and graduation state.</p>
       </div>
     </section>}
 
