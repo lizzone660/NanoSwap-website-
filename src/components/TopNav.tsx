@@ -190,9 +190,9 @@ export const TopNav: React.FC = () => {
 
           {/* Right HUD Controls */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <form onSubmit={handleContractSearch} className="hidden md:flex items-center gap-1 rounded-xl border border-white/10 bg-white/[0.03] px-2 py-1">
+            <form onSubmit={handleContractSearch} className="flex items-center gap-1 rounded-xl border border-white/10 bg-white/[0.03] px-2 py-1">
               <Search className="h-3.5 w-3.5 shrink-0 text-[#00F5D4]" />
-              <input aria-label="Search by contract address" value={contractQuery} onChange={e => setContractQuery(e.target.value)} placeholder="Paste 0x contract address" className="w-36 bg-transparent text-[10px] text-white outline-none placeholder:text-slate-500 xl:w-44" />
+              <input aria-label="Search by contract address" value={contractQuery} onChange={e => setContractQuery(e.target.value)} placeholder="0x contract" className="w-20 bg-transparent text-[10px] text-white outline-none placeholder:text-slate-500 sm:w-28 xl:w-44" />
               <button type="submit" disabled={contractSearchBusy || !contractQuery.trim()} className="text-[10px] font-semibold text-[#00F5D4] disabled:opacity-40">{contractSearchBusy ? '…' : 'GO'}</button>
             </form>
 
