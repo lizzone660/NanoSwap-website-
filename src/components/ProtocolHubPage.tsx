@@ -161,6 +161,7 @@ export function ProtocolHubPage({ activeTab = 'launchpad', onTabChange }: { acti
   const [creatorBuyTax, setCreatorBuyTax] = useState('0');
   const [creatorSellTax, setCreatorSellTax] = useState('0');
   const [discoveryTab, setDiscoveryTab] = useState<'trending' | 'curve' | 'migrated'>('trending');
+  const [launchpadView, setLaunchpadView] = useState<'explore' | 'create' | 'analytics'>('explore');
   const [curveAddress, setCurveAddress] = useState('');
   const [tokenAddress, setTokenAddress] = useState('');
   const [tokenFeeInfo, setTokenFeeInfo] = useState<{ protocolTaxBps: number; buyTaxBps: number; sellTaxBps: number; activeDexPairCount: number; primaryDexPair: string } | null>(null);
@@ -399,15 +400,19 @@ export function ProtocolHubPage({ activeTab = 'launchpad', onTabChange }: { acti
       {tabs.map(tab => <button key={tab.id} role="tab" aria-selected={activeTab === tab.id} onClick={() => onTabChange?.(tab.id)} className={`shrink-0 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${activeTab === tab.id ? 'border-[#00F5D4]/50 bg-[#00F5D4]/10 text-[#00F5D4]' : 'border-white/10 bg-white/[0.03] text-slate-400 hover:text-white'}`}>{tab.label}</button>)}
     </div>
 
+    {activeTab === 'launchpad' && <div className="mx-auto flex max-w-6xl flex-wrap gap-2 px-3 sm:px-2" role="tablist" aria-label="Token workspace">
+      {([{id:'explore',label:'Explore / Discovery'},{id:'create',label:'Launch Token'},{id:'analytics',label:'Token Analytics'}] as const).map(tab => <button key={tab.id} role="tab" aria-selected={launchpadView === tab.id} onClick={() => setLaunchpadView(tab.id)} className={`rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${launchpadView === tab.id ? 'border-[#00F5D4]/50 bg-[#00F5D4]/10 text-[#00F5D4]' : 'border-white/10 bg-white/[0.03] text-slate-400 hover:text-white'}`}>{tab.label}</button>)}
+    </div>}
+
     {activeTab === 'launchpad' && <section className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {launchpadView === 'create' && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Metric label="Promotional launches" value={`${Math.max(0, promoCount - created)} / ${promoCount} remaining`} accent="green" />
         <Metric label="Next launch index" value={String(created + 1)} />
         <Metric label="Fixed graduation reserve" value="24.00 BNB" accent="amber" />
         <Metric label="USD estimate" value={`$${(24 * bnbPriceUsd).toLocaleString(undefined, { maximumFractionDigits: 0 })}`} />
-      </div>
-      <div className="grid gap-4 xl:grid-cols-[1.05fr_0.95fr]">
-        <form onSubmit={createToken} className="glass-panel-cyan rounded-2xl p-4 sm:p-5 space-y-4">
+      </div>}
+      <div className="grid gap-4">
+        {launchpadView === 'create' && <form onSubmit={createToken} className="glass-panel-cyan rounded-2xl p-4 sm:p-5 space-y-4">
           <div className="flex items-center justify-between gap-2"><h2 className="font-display text-lg font-semibold text-white">Create curve token</h2><span className="rounded-full border border-[#39FF14]/30 px-2 py-1 text-[9px] font-mono-num text-[#39FF14]">ANTI-SNIPE ACTIVE</span></div>
           <div className="rounded-xl border border-[#00F5D4]/20 bg-[#00F5D4]/[0.05] p-3 space-y-1.5">
             <p className="text-xs font-semibold text-[#00F5D4]">Immutable protocol DEX tax: 0.80% (80 bps)</p>
@@ -427,8 +432,8 @@ export function ProtocolHubPage({ activeTab = 'launchpad', onTabChange }: { acti
           <button disabled={busy || selectedMask === 0 || !isContractDeployed(launchpadAddress) || !tokenDeployerReady} className="led-btn-primary w-full rounded-xl py-3 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-40">{busy ? 'Confirming wallet transaction…' : isContractDeployed(launchpadAddress) ? 'Create token on BSC' : 'Launchpad address not configured'}</button>
           {!isContractDeployed(launchpadAddress) && <p className="text-[10px] text-[#FFBE0B]">This is a deployment gate, not a simulated launch. Configure the verified address before enabling transactions.</p>}
           {isContractDeployed(launchpadAddress) && !tokenDeployerReady && <p className="text-[10px] text-[#FFBE0B]">This address is not yet configured with the immutable-fee token deployer. New contract deployment is required before token creation is enabled.</p>}
-        </form>
-        <div className="space-y-4">
+        </form>}
+        {launchpadView === 'analytics' && <div className="space-y-4">
           <div className="glass-panel rounded-2xl p-4 space-y-3"><h2 className="font-display text-lg font-semibold text-white">Curve intelligence</h2><div className="flex items-end justify-between"><span className="text-xs text-slate-400">24 BNB graduation progress</span><span className="font-mono-num text-sm text-[#00F5D4]">{curveProgress.toFixed(2)}%</span></div><div className="h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-[#00F5D4] to-[#39FF14]" style={{ width: `${curveProgress}%` }} /></div><div className="flex justify-between text-xs font-mono-num text-slate-400"><span>{Number(reserve).toFixed(4)} BNB</span><span>24.0000 BNB</span></div><p className="text-[10px] text-slate-500">USD estimate is indicative and uses the app's current BNB price feed. Contract graduation is denominated in BNB.</p></div>
           <div className="glass-panel-violet rounded-2xl p-4"><h2 className="font-display text-base font-semibold text-white">Anti-snipe controls</h2><div className="mt-3 grid grid-cols-2 gap-2"><Metric label="Ignition window" value="5 blocks" accent="amber" /><Metric label="Non-creator buy cap" value="2% supply" accent="amber" /><Metric label="Same-block dump" value="Blocked" accent="green" /><Metric label="Creator minimum" value="$25 / $10" /></div><p className="mt-3 text-[10px] text-slate-400">Creator initial buy is exempt from the cumulative ignition cap. Same-block sell protection applies to all buyers.</p></div>
           <div className="glass-panel rounded-2xl p-4 space-y-3"><h2 className="font-display text-base font-semibold text-white">Curve trade console</h2><label className="block text-xs text-slate-400">Curve address<input value={curveAddress} onChange={e => setCurveAddress(e.target.value)} placeholder="CurveCreated event address" className="mt-1 w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 font-mono-num text-xs text-white" /></label><label className="block text-xs text-slate-400">Buy amount (BNB)<input value={buyAmount} onChange={e => setBuyAmount(e.target.value)} type="number" min="0.000001" step="0.000001" className="mt-1 w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 font-mono-num text-xs text-white" /></label><div className="flex gap-2"><button onClick={readCurve} disabled={!isContractDeployed(curveAddress)} className="flex-1 rounded-lg border border-white/10 py-2 text-xs text-slate-200 disabled:opacity-40">Read reserve</button><button onClick={buyCurve} disabled={busy || !wallet.connected || !isContractDeployed(curveAddress)} className="flex-1 rounded-lg bg-[#00F5D4]/15 py-2 text-xs font-semibold text-[#00F5D4] disabled:opacity-40">buyFor()</button></div><label className="block text-xs text-slate-400">Sell amount (token units)<input value={sellAmount} onChange={e => setSellAmount(e.target.value)} type="number" min="0.000001" className="mt-1 w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 font-mono-num text-xs text-white" /></label><button onClick={sellCurve} disabled={busy || !wallet.connected || !isContractDeployed(curveAddress) || !isContractDeployed(tokenAddress)} className="w-full rounded-lg bg-rose-500/15 py-2 text-xs font-semibold text-rose-300 disabled:opacity-40">approve + sell()</button>{tokenAddress && <p className="break-all text-[10px] text-slate-500">Token: {tokenAddress}</p>}
@@ -438,10 +443,10 @@ export function ProtocolHubPage({ activeTab = 'launchpad', onTabChange }: { acti
               <p className="text-slate-400">Registered DEX pairs: {tokenFeeInfo.activeDexPairCount} · primary pair: <span className="break-all font-mono-num">{tokenFeeInfo.primaryDexPair}</span></p>
               <p className="text-slate-500">{tokenFeeInfo.activeDexPairCount >= 3 ? 'Primary pair routes 100% of collected tax to protocol treasury; secondary pairs route 50/50.' : 'Every registered pair currently routes collected tax 50/50 between protocol treasury and creator.'}</p>
             </div>}</div>
-        </div>
+        </div>}
       </div>
 
-      <div className="glass-panel rounded-2xl p-4 space-y-3">
+      {launchpadView === 'explore' && <div className="glass-panel rounded-2xl p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-display text-lg font-semibold text-white">Token discovery</h2><span className="text-[10px] text-slate-500">On-chain launches · {liveDiscoveryTokens.length} indexed · refresh 60s</span></div>
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="Token discovery feeds">
           {([{id:'trending',label:'Trending Now'},{id:'curve',label:'On Curve Now'},{id:'migrated',label:'Migrated Tokens'}] as const).map(tab => <button key={tab.id} type="button" role="tab" aria-selected={discoveryTab === tab.id} onClick={() => setDiscoveryTab(tab.id)} className={`rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${discoveryTab === tab.id ? 'border-[#00F5D4]/50 bg-[#00F5D4]/10 text-[#00F5D4]' : 'border-white/10 text-slate-400 hover:text-white'}`}>{tab.label}</button>)}
@@ -456,7 +461,7 @@ export function ProtocolHubPage({ activeTab = 'launchpad', onTabChange }: { acti
           </article>)}
         </div>}
         <p className="text-[10px] text-slate-500">Trending is ranked by DexScreener 24-hour volume; curve and migrated feeds are read from on-chain CurveCreated events and graduation state.</p>
-      </div>
+      </div>}
     </section>}
 
     {activeTab === 'defi' && <section className="space-y-4"><div className="flex items-center gap-2"><Coins className="h-5 w-5 text-[#00F5D4]" /><h2 className="font-display text-xl font-semibold text-white">NanoDeFiVaultsV2</h2></div><ModuleGrid kind="defi" chain={chain} /></section>}
