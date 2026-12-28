@@ -3,6 +3,7 @@ import { BrowserProvider, Contract, JsonRpcProvider, formatUnits, parseUnits } f
 import { Activity, ArrowUpRight, CheckCircle2, CircleAlert, Coins, Cpu, ShieldCheck, Wallet } from 'lucide-react';
 import { useNanoSwap } from '../context/NanoSwapContext';
 import type { Eip1193Provider } from '../services/web3Service';
+import { invokeV2Module } from '../services/protocolService';
 import { getDeployedForChain, getRpcUrl, isContractDeployed, ZERO_ADDRESS } from '../config/web3Config';
 import { ERC20_ABI } from '../abi/dex';
 import { NANO_LAUNCHPAD_ABI } from '../abi/launchpad';
@@ -51,17 +52,55 @@ function Metric({ label, value, accent = 'cyan' }: { label: string; value: strin
   return <div className="rounded-xl border border-white/10 bg-black/20 px-3 py-2"><div className="text-[10px] uppercase tracking-wider text-slate-500">{label}</div><div className={`mt-1 font-mono-num text-sm font-semibold ${color}`}>{value}</div></div>;
 }
 
-function ModuleGrid({ kind, chain }: { kind: 'defi' | 'socialfi' | 'commerce'; chain: Record<string, any> }) {
-  const key: ContractKey = kind === 'defi' ? 'defiVaultsV2' : kind === 'socialfi' ? 'socialFiV2' : 'commerceB2BV2';
-  const address = addressFor(chain, key);
+type V2ContractKey = 'defiVaultsV2' | 'socialFiV2' | 'commerceB2BV2';
+
+function ModuleCard({ name, fee, methods, chain, contractKey }: {
+  name: string; fee: string; methods: string; chain: Record<string, any>; contractKey: V2ContractKey;
+}) {
+  const { wallet, pushToast } = useNanoSwap();
+  const [expanded, setExpanded] = useState(false);
+  const [method, setMethod] = useState(methods.split(' · ')[0]);
+  const [argsJson, setArgsJson] = useState('[]');
+  const [valueBnb, setValueBnb] = useState('0');
+  const [sending, setSending] = useState(false);
+  const address = addressFor(chain, contractKey);
   const configured = isContractDeployed(address);
+  const methodsList = methods.split(' · ');
+  const execute = async () => {
+    if (!wallet.connected || !configured) return;
+    setSending(true);
+    try {
+      const injected = (window as Window & { ethereum?: Eip1193Provider }).ethereum;
+      if (!injected) throw new Error('No injected EVM wallet detected.');
+      const provider = new BrowserProvider(injected as any);
+      const args = JSON.parse(argsJson) as unknown[];
+      if (!Array.isArray(args)) throw new Error('Arguments must be a JSON array.');
+      const tx = await invokeV2Module(provider, wallet.chainId, contractKey, method, args, Number(valueBnb) > 0 ? parseUnits(valueBnb, 18) : undefined);
+      await tx.wait();
+      pushToast({ title: `${name} confirmed`, description: `${method}() executed on-chain.`, variant: 'success', txHash: tx.hash });
+    } catch (error) {
+      pushToast({ title: `${name} failed`, description: error instanceof Error ? error.message : 'Contract call failed', variant: 'error' });
+    } finally { setSending(false); }
+  };
+  return <article className="glass-panel rounded-2xl p-4 min-w-0">
+    <div className="flex items-start justify-between gap-3"><div><div className="text-[10px] font-mono-num text-slate-500">{contractKey.toUpperCase()}</div><h3 className="mt-1 font-display text-base font-semibold text-white">{name}</h3></div><span className={`rounded-full border px-2 py-1 text-[9px] font-mono-num ${configured ? 'border-[#39FF14]/30 text-[#39FF14]' : 'border-[#FFBE0B]/30 text-[#FFBE0B]'}`}>{configured ? 'ADDRESS SET' : 'AWAITING DEPLOY'}</span></div>
+    <p className="mt-2 text-xs text-slate-300">{fee}</p>
+    <div className="mt-3 rounded-lg bg-black/25 p-2 text-[10px] leading-5 text-slate-400 font-mono-num break-words">{methods}</div>
+    <div className="mt-3 flex items-center justify-between gap-2"><button onClick={() => setExpanded(v => !v)} className="rounded-lg border border-[#00F5D4]/25 px-3 py-2 text-[10px] font-semibold text-[#00F5D4]">{expanded ? 'Close console' : 'Open transaction console'}</button>{configured && <a href={`https://${String(chain.explorerUrl ?? '').includes('testnet') ? 'testnet.' : ''}bscscan.com/address/${address}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[10px] text-slate-400 hover:text-white">Explorer <ArrowUpRight className="h-3 w-3" /></a>}</div>
+    {expanded && <div className="mt-3 space-y-2 border-t border-white/10 pt-3">
+      <label className="block text-[10px] text-slate-400">Contract method<select value={method} onChange={e => setMethod(e.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-[#070C15] px-2 py-2 text-xs text-white">{methodsList.map(m => <option key={m} value={m}>{m}()</option>)}</select></label>
+      <label className="block text-[10px] text-slate-400">Arguments · JSON array<input value={argsJson} onChange={e => setArgsJson(e.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-[#070C15] px-2 py-2 font-mono-num text-xs text-white" placeholder='["0x...", "1000"]' /></label>
+      <label className="block text-[10px] text-slate-400">Native value (BNB, if payable)<input type="number" min="0" step="0.000001" value={valueBnb} onChange={e => setValueBnb(e.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-[#070C15] px-2 py-2 font-mono-num text-xs text-white" /></label>
+      <button onClick={execute} disabled={!configured || !wallet.connected || sending} className="w-full rounded-lg bg-[#00F5D4]/15 py-2 text-xs font-semibold text-[#00F5D4] disabled:cursor-not-allowed disabled:opacity-40">{sending ? 'Waiting for confirmation…' : configured ? 'Execute contract method' : 'Configure deployment address first'}</button>
+      <p className="text-[9px] leading-4 text-slate-500">Arguments are passed exactly as entered to the verified ABI. Review token approvals, amounts, deadlines and fees before signing.</p>
+    </div>}
+  </article>;
+}
+
+function ModuleGrid({ kind, chain }: { kind: 'defi' | 'socialfi' | 'commerce'; chain: Record<string, any> }) {
+  const key: V2ContractKey = kind === 'defi' ? 'defiVaultsV2' : kind === 'socialfi' ? 'socialFiV2' : 'commerceB2BV2';
   return <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-    {MODULES[kind].map(([name, fee, methods], index) => <article key={name} className="glass-panel rounded-2xl p-4 min-w-0">
-      <div className="flex items-start justify-between gap-3"><div><div className="text-[10px] font-mono-num text-slate-500">MODULE {String(index + 1).padStart(2, '0')}</div><h3 className="mt-1 font-display text-base font-semibold text-white">{name}</h3></div><span className={`rounded-full border px-2 py-1 text-[9px] font-mono-num ${configured ? 'border-[#39FF14]/30 text-[#39FF14]' : 'border-[#FFBE0B]/30 text-[#FFBE0B]'}`}>{configured ? 'ADDRESS SET' : 'AWAITING DEPLOY'}</span></div>
-      <p className="mt-2 text-xs text-slate-300">{fee}</p>
-      <div className="mt-3 rounded-lg bg-black/25 p-2 text-[10px] leading-5 text-slate-400 font-mono-num break-words">{methods}</div>
-      {configured ? <a href={`https://${chain.explorerUrl?.includes('testnet') ? 'testnet.' : ''}bscscan.com/address/${address}`} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1 text-xs text-[#00F5D4] hover:underline">Contract <ArrowUpRight className="h-3 w-3" /></a> : <p className="mt-3 text-[10px] text-slate-500">ABI is integrated. Add the verified deployment address to enable on-chain actions.</p>}
-    </article>)}
+    {MODULES[kind].map(([name, fee, methods]) => <ModuleCard key={name} name={name} fee={fee} methods={methods} chain={chain} contractKey={key} />)}
   </div>;
 }
 
