@@ -3,6 +3,7 @@ export const NANO_LAUNCHPAD_ABI = [
   "function PROMO_COUNT() view returns (uint256)",
   "function totalCreated() view returns (uint256)",
   "function curveCount() view returns (uint256)",
+  "function tokenDeployer() view returns (address)",
   "function freeCreated(address) view returns (uint256)",
   "function curveFeeBpsForIndex(uint256 index) pure returns (uint16)",
   "function migrationFeeUsdE8ForIndex(uint256 index) pure returns (uint256)",
