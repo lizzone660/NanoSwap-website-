@@ -88,7 +88,7 @@ export const NANO_TREASURY_SPLITTER_ABI = [
  "function devAccruedUsdE8() view returns (uint256)", "function ecosystemAccruedUsdE8() view returns (uint256)",
  "function configureSettlement(address wrapped,address dexRouter,address priceFeed,uint16 slippage,uint256 oracleAge)",
  "function configureBuckets(address mm,address liquidity,address asia,address keeper)",
- "function setAdminProfitWallet(address wallet)", "function creditERC20Fee(address asset,uint256 amount)",
+ "function setAdminProfitWallet(address wallet)", "function configureFeeRouters(address[] routers_)", "function feeRouters(uint256) view returns (address)", "function creditERC20Fee(address asset,uint256 amount)",
  "function notifyERC20Fee(address asset,uint256 amount)", "function pendingFeeAmounts(address asset) view returns (uint256)",
  "function processPendingERC20Fees(address asset,uint256 amount) returns (uint256 received)",
  "function notifyFee(address asset,uint256 amount)", "function checkAndSweep()", "function claimDevRevenue()",
@@ -98,7 +98,7 @@ export const NANO_TREASURY_SPLITTER_ABI = [
  "event SettlementConfig(address indexed wbnb,address indexed router,address indexed feed,uint16 slippageBps)",
  "event BucketsConfigured(address mmVault,address liquidityReserve,address asiaHub,address keeperReserve)",
  "event FeeAssetQueued(address indexed asset,uint256 amount,uint256 pendingTotal)",
- "event FeeAssetProcessed(address indexed asset,uint256 amount,uint256 wbnbReceived,address indexed caller)"
+ "event FeeAssetProcessed(address indexed asset,uint256 amount,uint256 wbnbReceived,address indexed caller)", "event FeeRoutersConfigured(address[] routers)"
 ] as const;
 
 export const TRI_DEX_ROUTER_ADAPTER_ABI = [
