@@ -34,7 +34,6 @@ export const NANO_SMART_ORDERS_ABI = [
  "function subscribeAlertTier(uint8 tier,uint256 credits) payable"
 ] as const;
 export const NANO_CREATOR_SUITE_ABI = [
- "function createTokenFor(address creator,string name_,string symbol_,uint256 supply,uint16 buyTax,uint16 sellTax,uint16 maxWalletBps) payable returns (address token,address curve)",
  "function launchBundledToken(string n,string s,uint256 supply,uint16 buyTax,uint16 sellTax,uint16 maxWalletBps,address[] wallets,uint256[] buys,uint256 minTokens) payable returns (address token,address curve)",
  "function multiSendAirdrop(address token,address[] recipients,uint256[] amounts) payable",
  "function lockLiquidity(address token,uint256 amount,address beneficiary,uint64 unlockAt) payable returns (uint256)",
