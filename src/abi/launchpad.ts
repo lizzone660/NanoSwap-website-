@@ -2,6 +2,7 @@
 export const NANO_LAUNCHPAD_ABI = [
   "function PROMO_COUNT() view returns (uint256)",
   "function PROMO_MIN_INITIAL_BUY_USD_E8() view returns (uint256)",
+  "function PROMO_MIN_INITIAL_BUY_USD_E8() view returns (uint256)",
   "function FREE_PER_WALLET() view returns (uint256)",
   "function MIN_DEV_BUY_USD_E8() view returns (uint256)",
   "function PLATFORM_URL() view returns (string)",
