@@ -1,4 +1,4 @@
-/** ABI fragments synced to nanoswap-ecosystem main @ 89f9520e. */
+/** ABI fragments synced to nanoswap-ecosystem main @ current main contract ABI sync. */
 export const NANO_LAUNCHPAD_ABI = [
   "function PROMO_COUNT() view returns (uint256)",
   "function PROMO_MIN_INITIAL_BUY_USD_E8() view returns (uint256)",

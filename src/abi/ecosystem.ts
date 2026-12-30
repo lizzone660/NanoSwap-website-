@@ -1,12 +1,18 @@
-/** Ecosystem contract ABI fragments used by telemetry and creator tooling. */
+/** Ecosystem contract ABI fragments synced with the current nanoswap-ecosystem main contract surface. */
 export const NANO_MM_VAULT_ABI = [
  "function treasury() view returns (address)", "function nano() view returns (address)",
  "function keeperSigner() view returns (address)", "function keepers(address) view returns (bool)",
- "function keeperNonces(address) view returns (uint256)", "function nanoRouter() view returns (address)",
+ "function keeperNonces(address) view returns (uint256)",
+ "function tokenWbnbReserves(address) view returns (uint256)", "function tokenAssetReserves(address) view returns (uint256)",
+ "function totalAllocatedWbnb() view returns (uint256)",
+ "function allocateTokenReserve(address token,uint256 wbnbAmount)",
+ "function executeTokenHeartbeatOrArbitrage(address token,address buyRouter,address sellRouter,uint256 wbnbIn,uint256 minProfitOut) returns (uint256)", "function nanoRouter() view returns (address)",
  "function pancakeRouter() view returns (address)", "function biswapRouter() view returns (address)",
  "function executeSignedRebalance(address k,address r,address ti,address to,uint256 a,uint256 m,uint256 d,uint256 nonce,bytes sig) returns (uint256)",
  "function executeSignedTriDexArbitrage(address k,address tokenA,address tokenB,uint256 amountIn,uint256 minProfit,uint256 deadline,uint256 nonce,bytes sig) returns (uint256)",
  "event KeeperSet(address indexed keeper,bool allowed)", "event KeeperSignerSet(address indexed signer)",
+ "event TokenReserveAllocated(address indexed token,uint256 wbnbAmount,uint256 totalTokenReserve)",
+ "event TokenHeartbeatOrArbitrage(address indexed keeper,address indexed token,address indexed buyRouter,address sellRouter,uint256 wbnbIn,uint256 assetOut,uint256 wbnbOut,uint256 profit,uint256 remainingWbnbReserve,uint256 remainingAssetReserve)",
  "event TriDexArbitrageExecuted(address indexed keeper,address indexed buyRouter,address indexed sellRouter,address tokenA,address tokenB,uint256 amountIn,uint256 amountOut,uint256 profit)"
 ] as const;
 export const NANO_ARENA_STAKING_ABI = [

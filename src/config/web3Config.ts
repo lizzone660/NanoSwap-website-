@@ -26,7 +26,8 @@ const DEFAULT_RPCS: Record<SupportedChainId, string> = {
 };
 
 export function getRpcUrl(chainId: number = DEFAULT_CHAIN_ID): string {
-  const envRpc = (import.meta.env.VITE_BSC_RPC_URL as string | undefined)?.trim();
+  const env = import.meta.env as Record<string, string | undefined>;
+  const envRpc = (env.VITE_RPC_URL || env.VITE_BSC_RPC_URL)?.trim();
   if (envRpc && chainId === DEFAULT_CHAIN_ID) return envRpc;
   return chainId === 97 ? DEFAULT_RPCS[97] : DEFAULT_RPCS[56];
 }
