@@ -41,7 +41,7 @@
       "derivativesAndIntents": "0x0000000000000000000000000000000000000000",
       "yieldAndSocialEngine": "0x0000000000000000000000000000000000000000",
       "yieldAdapter": "0x0000000000000000000000000000000000000000",
-      "receiptTokenFactory": "0x0000000000000000000000000000000000000000",
+      "receiptTokens": {},
       "poolIds": {}
     },
     "v2": {
