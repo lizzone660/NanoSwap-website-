@@ -110,16 +110,16 @@ contract NanoToken is ERC20, Ownable {
     id: 'nano-launchpad',
     filename: 'NanoLaunchpad.sol',
     title: 'NanoLaunchpad · Production V1',
-    subtitle: 'PROMO_COUNT 200 · createTokenWithDexSelection · five-block anti-snipe · fixed 24 BNB reserve.',
-    badge: '200 Promo · DEX Bitmask',
+    subtitle: 'PROMO_COUNT 50 · $50 USD migration fee · 25 bps paid-curve fee after promo · fixed 24 BNB reserve.',
+    badge: '50 Promo · $50 Migration',
     compiler: 'Solidity ^0.8.20',
     code: `// Production interface reference — canonical source: nanoswap-ecosystem @ ad9e0b85.
 contract NanoLaunchpad {
-    uint256 public constant PROMO_COUNT = 200;
+    uint256 public constant PROMO_COUNT = 50;
     function totalCreated() external view returns (uint256);
     function curveCount() external view returns (uint256);
     function curveFeeBpsForIndex(uint256 index) public pure returns (uint16);
-    function migrationFeeUsdE8ForIndex(uint256 index) public pure returns (uint256);
+    function migrationFeeUsdE8ForIndex(uint256 index) public pure returns (uint256) { return 5_000_000_000; }
     function minimumDevBuyWei() public view returns (uint256);
     function minimumPromoDevBuyWei() public view returns (uint256);
     function createToken(string name_, string symbol_, uint256 supply, uint16 buyTax, uint16 sellTax, uint16 maxWalletBps) external payable returns (address token, address curve);
