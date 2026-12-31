@@ -1,6 +1,6 @@
 import React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { CheckCircle2, ExternalLink, Loader2, Radio, X, XCircle, ArrowLeftRight, CandlestickChart, Sparkles, Rocket } from 'lucide-react';
+import { CheckCircle2, ExternalLink, Loader2, Radio, X, XCircle, Sparkles, Rocket } from 'lucide-react';
 import { NanoSwapProvider, useNanoSwap } from './context/NanoSwapContext';
 import { TopNav } from './components/TopNav';
 import { SwapPage } from './components/SwapPage';
