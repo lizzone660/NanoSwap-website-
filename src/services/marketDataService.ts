@@ -25,7 +25,7 @@ const LAUNCHPAD_READ_ABI = [
 // Uniswap V2 / PancakeSwap V2 Pair Swap(address,uint256,uint256,uint256,uint256,address) topic0
 const V2_SWAP_TOPIC = '0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822';
 
-export type ChartTimeframe = '1M' | '5M' | '15M' | '1H' | '1D';
+export type ChartTimeframe = '1M' | '5M' | '15M' | '1H' | '4H' | '1D' | '1W';
 
 function mapTimeframeToGecko(tf: ChartTimeframe): { period: string; aggregate: number } {
   switch (tf) {
@@ -37,8 +37,12 @@ function mapTimeframeToGecko(tf: ChartTimeframe): { period: string; aggregate: n
       return { period: 'minute', aggregate: 15 };
     case '1H':
       return { period: 'hour', aggregate: 1 };
+    case '4H':
+      return { period: 'hour', aggregate: 4 };
     case '1D':
       return { period: 'day', aggregate: 1 };
+    case '1W':
+      return { period: 'day', aggregate: 7 };
   }
 }
 
@@ -64,7 +68,7 @@ export async function fetchGeckoOhlcv(
     return [...rows].reverse().map(([ts, open, high, low, close, volume]) => {
       const d = new Date(ts * 1000);
       const time =
-        timeframe === '1D'
+        timeframe === '1D' || timeframe === '1W'
           ? `${d.getUTCMonth() + 1}/${d.getUTCDate()}`
           : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
       return {
