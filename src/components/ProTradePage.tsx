@@ -280,6 +280,7 @@ export const ProTradePage: React.FC = () => {
           <div className="w-full lg:pr-[312px]">
             <TradingChart
               symbol={baseToken.symbol}
+              chainId={wallet.chainId || 56}
               currentPrice={basePrice}
               change24h={baseToken.change24h}
               accentColor={baseToken.accentColor}
