@@ -54,7 +54,7 @@ export const NANO_CREATOR_SUITE_ABI = [
 
 export const NANO_TREASURY_AUTO_SEED_ABI = [
  "function adminProfitWallet() view returns (address)", "function keeperGasReserve() view returns (address)",
- "function migrationController() view returns (address)", "function autoSeedAccumulatorWbnb() view returns (uint256)",
+ "function migrationController() view returns (address)", "function feeSources(address source) view returns (bool)", "function feeSourceFactories(address factory) view returns (bool)", "function setFeeSource(address source,bool allowed)", "function setFeeSourceFactory(address factory,bool allowed)", "function autoSeedAccumulatorWbnb() view returns (uint256)",
  "function autoSeedUsdE8() view returns (uint256)", "function AUTO_SEED_BATCH_USD_E8() view returns (uint256)",
  "function AUTO_SEED_CAP_USD_E8() view returns (uint256)", "function setMigrationController(address controller)",
  "event AutoSeedFeeAllocated(uint256 feeWbnb,uint256 seedWbnb,uint256 keeperWbnb,uint256 standardWbnb,uint256 accumulatedWbnb)",
