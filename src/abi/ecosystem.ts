@@ -1,20 +1,22 @@
 /** Ecosystem contract ABI fragments synced with the current nanoswap-ecosystem main contract surface. */
 export const NANO_MM_VAULT_ABI = [
- "function treasury() view returns (address)", "function nano() view returns (address)",
- "function keeperSigner() view returns (address)", "function keepers(address) view returns (bool)",
- "function keeperNonces(address) view returns (uint256)",
- "function tokenWbnbReserves(address) view returns (uint256)", "function tokenAssetReserves(address) view returns (uint256)",
- "function totalAllocatedWbnb() view returns (uint256)",
- "function allocateTokenReserve(address token,uint256 wbnbAmount)",
- "function executeTokenHeartbeatOrArbitrage(address token,address buyRouter,address sellRouter,uint256 wbnbIn,uint256 minProfitOut) returns (uint256)", "function nanoRouter() view returns (address)",
- "function pancakeRouter() view returns (address)", "function biswapRouter() view returns (address)",
- "function executeSignedRebalance(address k,address r,address ti,address to,uint256 a,uint256 m,uint256 d,uint256 nonce,bytes sig) returns (uint256)",
- "function executeSignedTriDexArbitrage(address k,address tokenA,address tokenB,uint256 amountIn,uint256 minProfit,uint256 deadline,uint256 nonce,bytes sig) returns (uint256)",
- "event KeeperSet(address indexed keeper,bool allowed)", "event KeeperSignerSet(address indexed signer)",
- "event TokenReserveAllocated(address indexed token,uint256 wbnbAmount,uint256 totalTokenReserve)",
- "event TokenHeartbeatOrArbitrage(address indexed keeper,address indexed token,address indexed buyRouter,address sellRouter,uint256 wbnbIn,uint256 assetOut,uint256 wbnbOut,uint256 profit,uint256 remainingWbnbReserve,uint256 remainingAssetReserve)",
- "event TriDexArbitrageExecuted(address indexed keeper,address indexed buyRouter,address indexed sellRouter,address tokenA,address tokenB,uint256 amountIn,uint256 amountOut,uint256 profit)"
+ "function treasury() view returns (address)", "function nano() view returns (address)", "function wbnb() view returns (address)",
+ "function nanoRouter() view returns (address)", "function pancakeRouter() view returns (address)", "function biswapRouter() view returns (address)",
+ "function keeperSigner() view returns (address)", "function keepers(address) view returns (bool)", "function licenseManagers(address) view returns (bool)",
+ "function strategyLicenseExpiry(address user,address token) view returns (uint64)",
+ "function strategies(address user,address token) view returns (uint256 wbnbBalance,uint256 tokenInventory,uint256 costBasisWbnb,uint256 realizedProfit,bool active,uint8 licensedTier)",
+ "function setKeeper(address keeper,bool allowed)", "function setKeeperSigner(address signer)", "function setLicenseManager(address manager,bool allowed)",
+ "function setStrategyLicense(address user,address token,uint8 licensedTier)", "function setStrategyLicense(address user,address token,uint8 licensedTier,uint64 expiresAt)",
+ "function configureStrategy(address token,bool active)", "function depositStrategy(address token,uint256 wbnbAmount,uint256 tokenAmount)",
+ "function withdrawStrategy(address token,uint256 wbnbAmount,uint256 tokenAmount)",
+ "function executeStrategyTrade(address user,address token,address router,bool buy,uint256 amountIn,uint256 minOut) returns (uint256)",
+ "event StrategyConfigured(address indexed user,address indexed token,uint8 licensedTier,bool active)",
+ "event StrategyFunded(address indexed user,address indexed token,uint256 wbnbAmount,uint256 tokenAmount)",
+ "event StrategyWithdrawn(address indexed user,address indexed token,uint256 wbnbAmount,uint256 tokenAmount)",
+ "event StrategyTrade(address indexed user,address indexed token,address indexed router,bool buy,uint256 amountIn,uint256 amountOut,uint256 realizedProfit)",
+ "event KeeperSet(address indexed keeper,bool allowed)", "event KeeperSignerSet(address indexed signer)"
 ] as const;
+
 export const NANO_ARENA_STAKING_ABI = [
  "function stakeNano(uint256 amount)", "function unstakeNano(uint256 amount)",
  "function placeCandlePrediction(uint256 roundId,bool predictUp) payable",
@@ -38,8 +40,13 @@ export const NANO_CREATOR_SUITE_ABI = [
  "function multiSendAirdrop(address token,address[] recipients,uint256[] amounts) payable",
  "function lockLiquidity(address token,uint256 amount,address beneficiary,uint64 unlockAt) payable returns (uint256)",
  "function unlockLiquidity(uint256 id)", "function burnToBoost(address token,uint256 amount) payable",
- "function renounceTokenOwnership(address token) payable", "function purchaseBotSourceLicense() payable",
- "function subscribeMonthlyBot(uint256 months_) payable", "function isBotSubscriptionActive(address user) view returns (bool)",
+ "function renounceTokenOwnership(address token) payable", "function feeInWei(uint256 usdE8) view returns (uint256)",
  "function purchaseBotSourceLicense() payable", "function subscribeMonthlyBot(uint256 months_) payable",
- "function recoverToken(address token,address to,uint256 amount)"
+ "function hasLifetimeBotLicense(address user) view returns (bool)", "function botSubscriptionExpiry(address user) view returns (uint64)",
+ "function isBotSubscriptionActive(address user) view returns (bool)", "function isStrategyLicenseActive(address user) view returns (bool)",
+ "function nanoMMVault() view returns (address)", "function setNanoMMVault(address vault)", "function registerBotStrategy(address token)",
+ "function recoverToken(address token,address to,uint256 amount)",
+ "event BotLifetimeLicensePurchased(address indexed user,uint256 bnbWei)",
+ "event BotSubscriptionRenewed(address indexed user,uint256 months,uint64 expiry,uint256 bnbWei)",
+ "event BotStrategyLicensed(address indexed user,address indexed token,uint8 licensedTier)"
 ] as const;
