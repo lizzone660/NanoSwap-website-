@@ -20,6 +20,8 @@ export const MarketMakingBotPage: React.FC = () => {
   const activeWallet = discoveredWallets.find((item) => item.rdns === wallet.provider || item.name === wallet.providerName);
   const ready = wallet.chainId === 56 && isContractDeployed(cfg.nanoCreatorSuite) && isContractDeployed(cfg.nanoMMVault) && isContractDeployed(cfg.wbnb);
   const [tokenAddress, setTokenAddress] = React.useState('');
+  const [paymentTokenAddress, setPaymentTokenAddress] = React.useState('');
+  const [paymentTokenAmount, setPaymentTokenAmount] = React.useState('');
   const [tokenInfo, setTokenInfo] = React.useState<{ name: string; symbol: string; decimals: number } | null>(null);
   const [strategy, setStrategy] = React.useState<Strategy | null>(null);
   const [license, setLicense] = React.useState<{ lifetime: boolean; monthly: boolean; expiry: bigint }>({ lifetime: false, monthly: false, expiry: 0n });
@@ -95,6 +97,17 @@ export const MarketMakingBotPage: React.FC = () => {
     return kind === 'monthly' ? suite.subscribeMonthlyBot(1, { value: fee }) : suite.purchaseBotSourceLicense({ value: fee });
   });
 
+  const buyLicenseWithToken = async (kind: 'monthly' | 'lifetime') => transact(kind === 'monthly' ? 'BEP-20 monthly bot subscription' : 'BEP-20 lifetime bot licence', async (signer) => {
+    if (!isAddress(paymentTokenAddress) || paymentTokenAddress.toLowerCase() === ZERO) throw new Error('Enter a valid BEP-20 payment token contract address.');
+    const paymentToken = new Contract(paymentTokenAddress, BOT_ERC20_ABI, signer);
+    const decimals = Number(await paymentToken.decimals());
+    const amountIn = parseUnits(paymentTokenAmount || '0', decimals);
+    if (amountIn <= 0n) throw new Error('Enter a positive BEP-20 payment amount.');
+    const suite = new Contract(cfg.nanoCreatorSuite, NANO_CREATOR_SUITE_BOT_ABI, signer);
+    await (await paymentToken.approve(cfg.nanoCreatorSuite, amountIn)).wait();
+    return kind === 'monthly' ? suite.subscribeMonthlyBotWithToken(1, paymentTokenAddress, amountIn) : suite.purchaseBotSourceLicenseWithToken(paymentTokenAddress, amountIn);
+  });
+
   const register = async () => transact('Register token strategy', async (signer) => new Contract(cfg.nanoCreatorSuite, NANO_CREATOR_SUITE_BOT_ABI, signer).registerBotStrategy(normalizedToken));
   const toggle = async () => transact(strategy?.active ? 'Pause strategy' : 'Activate strategy', async (signer) => new Contract(cfg.nanoMMVault, NANO_MM_VAULT_BOT_ABI, signer).configureStrategy(normalizedToken, !strategy?.active));
 
@@ -131,6 +144,12 @@ export const MarketMakingBotPage: React.FC = () => {
     <section className="rounded-3xl border border-white/10 bg-[#09111d]/90 p-4 sm:p-5">
       <div className="mb-3 flex items-center justify-between"><h2 className="font-semibold text-white">1. Bot licence</h2><LockKeyhole className="h-4 w-4 text-violet-300"/></div>
       <div className="grid gap-3 sm:grid-cols-2"><div className="rounded-2xl border border-white/10 bg-black/20 p-4"><p className="text-xs font-semibold text-white">Monthly subscription</p><p className="mt-1 text-xl font-bold text-white">$1,999 <span className="text-xs font-normal text-slate-500">/ 30 days</span></p><button disabled={!ready || busy || !wallet.connected || license.lifetime} onClick={() => void buyLicense('monthly')} className="mt-4 w-full rounded-xl bg-violet-500 px-4 py-2.5 text-xs font-bold text-white disabled:opacity-40">{license.monthly ? 'Subscription active' : 'Pay monthly in BNB'}</button></div><div className="rounded-2xl border border-[#00F5D4]/20 bg-[#00F5D4]/[.04] p-4"><p className="text-xs font-semibold text-white">Lifetime licence</p><p className="mt-1 text-xl font-bold text-white">$2,500 <span className="text-xs font-normal text-slate-500">one-time</span></p><button disabled={!ready || busy || !wallet.connected || license.lifetime} onClick={() => void buyLicense('lifetime')} className="mt-4 w-full rounded-xl bg-[#00F5D4] px-4 py-2.5 text-xs font-bold text-[#041018] disabled:opacity-40">{license.lifetime ? 'Lifetime licence active' : 'Pay lifetime in BNB'}</button></div></div>
+      <div className="mt-3 rounded-2xl border border-white/10 bg-black/20 p-4">
+        <p className="text-xs font-semibold text-white">Pay with an external BEP-20 token</p>
+        <p className="mt-1 text-[10px] text-slate-500">Enter a payment token contract and an amount that converts to at least the oracle-priced licence fee. The splitter swaps the approved token to WBNB and credits the same 50/50 ledgers.</p>
+        <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_180px]"><input value={paymentTokenAddress} onChange={e => setPaymentTokenAddress(e.target.value.trim())} placeholder="BEP-20 payment token CA" spellCheck={false} className="min-w-0 rounded-xl border border-white/10 bg-[#030812] px-3 py-2.5 font-mono text-xs text-white outline-none focus:border-violet-400/50"/><input value={paymentTokenAmount} onChange={e => setPaymentTokenAmount(e.target.value)} placeholder="Token amount" type="number" min="0" className="rounded-xl border border-white/10 bg-[#030812] px-3 py-2.5 text-xs text-white outline-none focus:border-violet-400/50"/></div>
+        <div className="mt-2 grid grid-cols-2 gap-2"><button disabled={!ready || busy || !wallet.connected || !isAddress(paymentTokenAddress) || Number(paymentTokenAmount) <= 0 || license.lifetime} onClick={() => void buyLicenseWithToken('monthly')} className="rounded-xl border border-violet-400/30 px-3 py-2.5 text-[10px] font-bold text-violet-200 disabled:opacity-40">Pay monthly with BEP-20</button><button disabled={!ready || busy || !wallet.connected || !isAddress(paymentTokenAddress) || Number(paymentTokenAmount) <= 0 || license.lifetime} onClick={() => void buyLicenseWithToken('lifetime')} className="rounded-xl border border-[#00F5D4]/30 px-3 py-2.5 text-[10px] font-bold text-[#00F5D4] disabled:opacity-40">Pay lifetime with BEP-20</button></div>
+      </div>
       <p className="mt-3 text-[10px] text-slate-500">Payment is sent to NanoCreatorSuite, which forwards the oracle-priced fee to the immutable NanoTreasurySplitter. The splitter applies its 50/50 admin/ecosystem accounting.</p>
     </section>
 
