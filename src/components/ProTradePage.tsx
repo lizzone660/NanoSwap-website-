@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -14,6 +14,7 @@ import { useNanoSwap } from '../context/NanoSwapContext';
 import { isStablecoinPair } from '../utils/fees';
 import { TokenAvatar } from './TokenAvatar';
 import { TradingChart } from './TradingChart';
+import { fetchRealOnChainQuote } from '../services/marketDataService';
 
 export const ProTradePage: React.FC = () => {
   const {
@@ -34,8 +35,8 @@ export const ProTradePage: React.FC = () => {
     pendingTx,
   } = useNanoSwap();
 
-  const [selectedSymbol, setSelectedSymbol] = useState<string>('CAKE');
-  const [quoteSymbol, setQuoteSymbol] = useState<'USDT' | 'BNB'>('USDT');
+  const [selectedSymbol, setSelectedSymbol] = useState<string>('NANO');
+  const [quoteSymbol, setQuoteSymbol] = useState<'USDT' | 'BNB'>('BNB');
   const [amountStr, setAmountStr] = useState<string>('0.5');
   const [orderSideUnit, setOrderSideUnit] = useState<'QUOTE' | 'BASE'>('QUOTE');
   const [tpStr, setTpStr] = useState<string>('');
@@ -53,8 +54,26 @@ export const ProTradePage: React.FC = () => {
 
   const basePrice = baseToken.priceUsd;
   const priceDecimals = basePrice < 0.001 ? 7 : basePrice < 10 ? 4 : 2;
-  const bidPrice = basePrice * 0.9992;
-  const askPrice = basePrice * 1.0008;
+  const [bidPrice, setBidPrice] = useState<number | null>(null);
+  const [askPrice, setAskPrice] = useState<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setBidPrice(null);
+    setAskPrice(null);
+    if (!baseToken || !quoteToken || !baseToken.contractAddress || !quoteToken.contractAddress) return;
+    const loadExecutableQuotes = async () => {
+      const [buyOut, sellOut] = await Promise.all([
+        fetchRealOnChainQuote({ chainId: wallet.chainId || 56, fromAddress: quoteToken.contractAddress, toAddress: baseToken.contractAddress, fromAmount: 1, fromDecimals: quoteToken.decimals, toDecimals: baseToken.decimals }),
+        fetchRealOnChainQuote({ chainId: wallet.chainId || 56, fromAddress: baseToken.contractAddress, toAddress: quoteToken.contractAddress, fromAmount: 1, fromDecimals: baseToken.decimals, toDecimals: quoteToken.decimals }),
+      ]);
+      if (cancelled) return;
+      if (buyOut && buyOut > 0) setAskPrice(quoteToken.priceUsd / buyOut);
+      if (sellOut && sellOut > 0) setBidPrice(sellOut * quoteToken.priceUsd);
+    };
+    void loadExecutableQuotes();
+    return () => { cancelled = true; };
+  }, [baseToken.contractAddress, baseToken.decimals, quoteToken.contractAddress, quoteToken.decimals, quoteToken.priceUsd, wallet.chainId]);
 
   const baseBalance = wallet.connected ? (wallet.balances[baseToken.symbol] ?? 0) : 0;
   const quoteBalance = wallet.connected ? (wallet.balances[quoteSymbol] ?? 0) : 0;
@@ -394,7 +413,7 @@ export const ProTradePage: React.FC = () => {
               <div className="grid grid-cols-2 gap-2">
                 <button
                   onClick={() => handleTrade('BUY')}
-                  disabled={submittingSide !== null || pendingTx.status === 'signing' || rawAmount <= 0}
+                  disabled={submittingSide !== null || pendingTx.status === 'signing' || rawAmount <= 0 || askPrice === null || bidPrice === null}
                   className="py-3 px-2 rounded-xl bg-[#39FF14] hover:bg-[#52FF33] text-[#030508] font-display font-bold transition-all shadow-[0_0_20px_-6px_#39FF14] disabled:opacity-45 flex flex-col items-center justify-center"
                 >
                   <span className="text-xs inline-flex items-center gap-0.5">
@@ -402,12 +421,12 @@ export const ProTradePage: React.FC = () => {
                     {submittingSide === 'BUY' ? 'SIGN...' : 'BUY'}
                   </span>
                   <span className="text-[10px] font-mono-num opacity-80">
-                    ${askPrice.toFixed(priceDecimals)}
+                    ${askPrice === null ? 'Quote unavailable' : askPrice.toFixed(priceDecimals)}
                   </span>
                 </button>
                 <button
                   onClick={() => handleTrade('SELL')}
-                  disabled={submittingSide !== null || pendingTx.status === 'signing' || rawAmount <= 0}
+                  disabled={submittingSide !== null || pendingTx.status === 'signing' || rawAmount <= 0 || askPrice === null || bidPrice === null}
                   className="py-3 px-2 rounded-xl bg-[#FF3B6B] hover:bg-[#FF547E] text-white font-display font-bold transition-all shadow-[0_0_20px_-6px_#FF3B6B] disabled:opacity-45 flex flex-col items-center justify-center"
                 >
                   <span className="text-xs inline-flex items-center gap-0.5">
@@ -415,7 +434,7 @@ export const ProTradePage: React.FC = () => {
                     {submittingSide === 'SELL' ? 'SIGN...' : 'SELL'}
                   </span>
                   <span className="text-[10px] font-mono-num opacity-85">
-                    ${bidPrice.toFixed(priceDecimals)}
+                    ${bidPrice === null ? 'Quote unavailable' : bidPrice.toFixed(priceDecimals)}
                   </span>
                 </button>
               </div>
