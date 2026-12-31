@@ -149,8 +149,6 @@ export const NANO_REBATE_ASIA_HUB_ABI = [
  "function createEnvelope(bool nativeAsset,uint256 amount,uint32 maxClaims,uint64 expiry) payable returns (uint256)",
  "function claimEnvelope(uint256 id)", "function refundExpiredEnvelope(uint256 id)",
  "function setRewardReserveSource(address source)", "function notifyRewardsFunded(uint256 amount)",
- "function setKeeper(address keeper,bool allowed)", "function setRouter(address router,bool allowed)",
- "function rebalanceSwap(address router,address tokenIn,address tokenOut,uint256 amountIn,uint256 minAmountOut,uint256 deadline) returns (uint256)",
  "event RebateSwap(address indexed user,uint256 volumeUsdE8,uint256 feeEquivalentNano)",
  "event CashbackClaimed(address indexed user,uint64 indexed epoch,uint256 nanoAmount,uint256 volumeUsdE8)",
  "event HoldingBonusClaimed(address indexed user,uint64 indexed epoch,uint256 nanoAmount,uint256 volumeUsdE8)",
