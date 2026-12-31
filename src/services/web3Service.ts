@@ -83,6 +83,8 @@ declare global {
     safepalProvider?: Eip1193Provider;
     bybitWallet?: Eip1193Provider;
     phantom?: { ethereum?: Eip1193Provider };
+    rabby?: Eip1193Provider;
+    coinbaseWallet?: Eip1193Provider;
   }
 }
 
@@ -184,6 +186,8 @@ export function discoverInjectedWallets(): Promise<DiscoveredWallet[]> {
           name: 'Injected Web3 Wallet', rdns: 'eip1193.injected', p: ethereum,
         }]));
       }
+      if (window.rabby) candidates.push({ name: 'Rabby Wallet', rdns: 'io.rabby', p: window.rabby });
+      if (window.coinbaseWallet) candidates.push({ name: 'Coinbase Wallet', rdns: 'com.coinbase.wallet', p: window.coinbaseWallet });
       if (window.trustwallet) candidates.push({ name: 'Trust Wallet', rdns: 'com.trustwallet.app', p: window.trustwallet });
       if (window.okxwallet) candidates.push({ name: 'OKX Web3 Wallet', rdns: 'com.okx.wallet', p: window.okxwallet });
       if (window.BinanceChain) candidates.push({ name: 'Binance Web3 Wallet', rdns: 'com.binance.wallet', p: window.BinanceChain });
@@ -204,7 +208,7 @@ export function discoverInjectedWallets(): Promise<DiscoveredWallet[]> {
       collectLegacyProviders();
       window.removeEventListener('eip6963:announceProvider', onAnnounce);
       resolve(Array.from(map.values()));
-    }, 120);
+    }, 250);
   });
 }
 
