@@ -18,7 +18,10 @@ export interface WalletDirectoryEntry {
 
 export function isMobileBrowser(): boolean {
   if (typeof navigator === 'undefined') return false;
-  return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+  const ua = navigator.userAgent || '';
+  const platform = navigator.platform || '';
+  return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|wv\)/i.test(ua) ||
+    (platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 }
 
 export function buildWalletConnectUri(walletId: string): string {
