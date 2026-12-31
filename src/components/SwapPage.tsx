@@ -17,7 +17,7 @@ import {
 import { useNanoSwap } from '../context/NanoSwapContext';
 import { isStablecoinPair } from '../utils/fees';
 import { TokenAvatar } from './TokenAvatar';
-import { fetchRealOnChainQuote } from '../services/marketDataService';
+import { fetchRealOnChainQuote, fetchOnChainTokenPrices, hasConfiguredNanoMarket, OnChainTokenPrice } from '../services/marketDataService';
 
 type SwapTab = 'swap' | 'limit' | 'dca';
 
@@ -63,6 +63,25 @@ export const SwapPage: React.FC = () => {
   const [toSymbol, setToSymbol] = useState('USDT');
   const [fromAmountStr, setFromAmountStr] = useState('1.0');
   const [onChainQuoteOut, setOnChainQuoteOut] = useState<number | null>(null);
+  const [liveOnChainPrices, setLiveOnChainPrices] = useState<Record<string, OnChainTokenPrice>>({});
+  const [onChainPricesLoading, setOnChainPricesLoading] = useState(false);
+  const [onChainMarketConfigured, setOnChainMarketConfigured] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    const chainId = wallet.chainId || 56;
+    const refresh = async () => {
+      const configured = hasConfiguredNanoMarket(chainId);
+      if (!cancelled) setOnChainMarketConfigured(configured);
+      if (!configured) { if (!cancelled) setLiveOnChainPrices({}); return; }
+      if (!cancelled) setOnChainPricesLoading(true);
+      const prices = await fetchOnChainTokenPrices(tokens, chainId);
+      if (!cancelled) { setLiveOnChainPrices(prices); setOnChainPricesLoading(false); }
+    };
+    void refresh();
+    const timer = window.setInterval(() => { void refresh(); }, 20_000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [tokens, wallet.chainId]);
+
   const [quoteLoading, setQuoteLoading] = useState(false);
   const [slippagePct, setSlippagePct] = useState(0.5);
   const slippageStorageKey = wallet.connected && wallet.address ? `nanoswap_v1_${wallet.chainId}_${wallet.address.toLowerCase()}_slippage_swap` : null;
@@ -619,7 +638,7 @@ export const SwapPage: React.FC = () => {
             <p className="text-[10px] font-semibold uppercase tracking-[.18em] text-[#00F5D4]">Market feed</p>
             <h2 className="mt-1 font-display text-lg font-bold text-white">Live Tokens &amp; Coins</h2>
           </div>
-          <span className="text-[10px] text-slate-500">Latest available market snapshots</span>
+          <span className="text-[10px] text-slate-500">{onChainMarketConfigured ? (onChainPricesLoading ? 'Reading on-chain quotes…' : 'On-chain router / pool quotes') : 'External market quotes · Nano contracts not deployed'}</span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[560px] text-left text-xs">
@@ -629,11 +648,11 @@ export const SwapPage: React.FC = () => {
             <tbody className="divide-y divide-white/[0.06]">
               {tokens.filter((token) => token.contractAddress !== '0x0000000000000000000000000000000000000000').map((token) => (
                 <tr key={token.symbol} className="hover:bg-white/[0.025]">
-                  <td className="py-3"><div className="flex items-center gap-2"><TokenAvatar symbol={token.symbol} accentColor={token.accentColor} size={26}/><div><p className="font-semibold text-white">{token.symbol}</p><p className="text-[10px] text-slate-500">{token.name}</p></div></div></td>
-                  <td className="py-3 text-right font-mono-num text-white">${token.priceUsd < 0.01 ? token.priceUsd.toPrecision(4) : token.priceUsd.toFixed(4)}</td>
-                  <td className={`py-3 text-right font-mono-num ${token.change24h >= 0 ? 'text-[#39FF14]' : 'text-rose-400'}`}>{token.change24h >= 0 ? '+' : ''}{token.change24h.toFixed(2)}%</td>
-                  <td className="py-3 text-right font-mono-num text-slate-300">${token.volume24hUsd.toLocaleString(undefined,{maximumFractionDigits:0})}</td>
-                  <td className="py-3 text-right font-mono-num text-slate-300">${token.liquidityUsd.toLocaleString(undefined,{maximumFractionDigits:0})}</td>
+                  <td className="py-3"><div className="flex items-center gap-2"><TokenAvatar symbol={token.symbol} accentColor={token.accentColor} size={26}/><div><p className="font-semibold text-white">{token.symbol}</p><p className="text-[10px] text-slate-500">{token.name}{onChainMarketConfigured ? ` · ${liveOnChainPrices[token.contractAddress.toLowerCase()]?.source ?? 'on-chain quote pending'}` : ' · external snapshot'}</p></div></div></td>
+                  <td className="py-3 text-right font-mono-num text-white">{(() => { const quote = liveOnChainPrices[token.contractAddress.toLowerCase()]; const price = onChainMarketConfigured ? quote?.priceUsd : token.priceUsd; return price && price > 0 ? `$${price < 0.01 ? price.toPrecision(4) : price.toFixed(4)}` : '—'; })()}</td>
+                  <td className={`py-3 text-right font-mono-num ${token.change24h >= 0 ? 'text-[#39FF14]' : 'text-rose-400'}`}>{onChainMarketConfigured ? '—' : `${token.change24h >= 0 ? '+' : ''}${token.change24h.toFixed(2)}%`}</td>
+                  <td className="py-3 text-right font-mono-num text-slate-300">{onChainMarketConfigured ? '—' : `$${token.volume24hUsd.toLocaleString(undefined,{maximumFractionDigits:0})}`}</td>
+                  <td className="py-3 text-right font-mono-num text-slate-300">{onChainMarketConfigured ? '—' : `$${token.liquidityUsd.toLocaleString(undefined,{maximumFractionDigits:0})}`}</td>
                 </tr>
               ))}
             </tbody>
