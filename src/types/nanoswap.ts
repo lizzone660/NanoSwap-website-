@@ -1,4 +1,4 @@
-export type NavPage = 'swap' | 'pro-trade' | 'launchpad' | 'pools' | 'treasury' | 'tools';
+export type NavPage = 'swap' | 'pro-trade' | 'launchpad' | 'pools' | 'treasury' | 'tools' | 'market-making-bot';
 
 export type WalletProviderId = string;
 
