@@ -1,7 +1,6 @@
-/** ABI fragments synced to nanoswap-ecosystem main @ current main contract ABI sync. */
+/** ABI fragments synced to nanoswap-ecosystem main @ c39aeb2a427c9869241593e59dc7bd9c21456d13. */
 export const NANO_LAUNCHPAD_ABI = [
   "function PROMO_COUNT() view returns (uint256)",
-  "function PROMO_MIN_INITIAL_BUY_USD_E8() view returns (uint256)",
   "function PROMO_MIN_INITIAL_BUY_USD_E8() view returns (uint256)",
   "function FREE_PER_WALLET() view returns (uint256)",
   "function MIN_DEV_BUY_USD_E8() view returns (uint256)",
@@ -21,6 +20,7 @@ export const NANO_LAUNCHPAD_ABI = [
   "function createToken(string name_,string symbol_,uint256 supply,uint16 buyTax,uint16 sellTax,uint16 maxWalletBps) payable returns (address token,address curve)",
   "function createTokenWithDexSelection(string name_,string symbol_,uint256 supply,uint16 buyTax,uint16 sellTax,uint16 maxWalletBps,uint8 selectedDexMask) payable returns (address token,address curve)",
   "function createTokenFor(address creator,string name_,string symbol_,uint256 supply,uint16 buyTax,uint16 sellTax,uint16 maxWalletBps) payable returns (address token,address curve)",
+  "function createTokenForWithDexMask(address creator,string name_,string symbol_,uint256 supply,uint16 buyTax,uint16 sellTax,uint16 maxWalletBps,uint8 selectedDexMask) payable returns (address token,address curve)",
   "function createTokenForWithDexMask(address creator,string name_,string symbol_,uint256 supply,uint16 buyTax,uint16 sellTax,uint16 maxWalletBps,uint8 selectedDexMask) payable returns (address token,address curve)",
   "function setTokenDeployer(address deployer)",
   "function setAdapters(address[3] venues)",

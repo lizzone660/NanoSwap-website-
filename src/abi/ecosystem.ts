@@ -51,3 +51,17 @@ export const NANO_CREATOR_SUITE_ABI = [
  "event BotSubscriptionRenewed(address indexed user,uint256 months,uint64 expiry,uint256 bnbWei)",
  "event BotStrategyLicensed(address indexed user,address indexed token,uint8 licensedTier)"
 ] as const;
+
+export const NANO_TREASURY_AUTO_SEED_ABI = [
+ "function adminProfitWallet() view returns (address)", "function keeperGasReserve() view returns (address)",
+ "function migrationController() view returns (address)", "function autoSeedAccumulatorWbnb() view returns (uint256)",
+ "function autoSeedUsdE8() view returns (uint256)", "function AUTO_SEED_BATCH_USD_E8() view returns (uint256)",
+ "function AUTO_SEED_CAP_USD_E8() view returns (uint256)", "function setMigrationController(address controller)",
+ "event AutoSeedFeeAllocated(uint256 feeWbnb,uint256 seedWbnb,uint256 keeperWbnb,uint256 standardWbnb,uint256 accumulatedWbnb)",
+ "event AutoSeedExecuted(address indexed recipient,uint256 bnbAmount,uint256 cumulativeUsdE8,uint256 nanoOut)"
+] as const;
+export const NANO_MIGRATION_SEED_ABI = [
+ "function treasurySeedCaller() view returns (address)", "function graduated() view returns (bool)",
+ "function buyFor(address recipient,uint256 minNanoOut) payable returns (uint256 nanoOut)",
+ "function setTreasurySeedCaller(address caller)", "event TreasurySeedCallerSet(address indexed caller)"
+] as const;
