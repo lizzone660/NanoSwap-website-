@@ -69,7 +69,8 @@ import {
 } from '../services/marketDataService';
 import { DEFAULT_CHAIN_ID, getDeployedForChain, isContractDeployed } from '../config/web3Config';
 
-const STORAGE_KEY = 'nanoswap_bsc_v4_live';
+const walletStorageKey = (chainId: number, address: string) => `nanoswap_v1_${chainId}_${address.toLowerCase()}`;
+const AUTO_RECONNECT_KEY = 'nanoswap_v1_autoconnect';
 
 function shortAddr(addr: string): string {
   if (!addr) return 'Not Connected';
@@ -260,18 +261,17 @@ const EMPTY_WALLET: WalletState = {
 
 const NanoSwapContext = createContext<NanoSwapContextValue | null>(null);
 
-function loadPersisted(): Record<string, unknown> | null {
+function loadPersistedForWallet(chainId: number, address: string): Record<string, unknown> | null {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw) as Record<string, unknown>;
+    const raw = localStorage.getItem(walletStorageKey(chainId, address));
+    return raw ? (JSON.parse(raw) as Record<string, unknown>) : null;
   } catch {
     return null;
   }
 }
 
 export const NanoSwapProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const saved = useRef(loadPersisted()).current;
+  const saved = useRef<Record<string, unknown> | null>(null).current;
   const rawProviderRef = useRef<Eip1193Provider | null>(null);
   const browserProviderRef = useRef<BrowserProvider | null>(null);
 
@@ -406,8 +406,9 @@ export const NanoSwapProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   // Persist user preferences and non-wallet UI state
   useEffect(() => {
     try {
+      if (!wallet.connected || !wallet.address || (wallet.chainId !== 56 && wallet.chainId !== 97)) return;
       localStorage.setItem(
-        STORAGE_KEY,
+        walletStorageKey(wallet.chainId, wallet.address),
         JSON.stringify({
           themeMode,
           soundEnabled,
@@ -419,6 +420,7 @@ export const NanoSwapProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           pools,
           burnedLps,
           treasuryPayouts,
+          activities,
           swapHistory,
           limitOrders,
           dcaOrders,
@@ -447,6 +449,7 @@ export const NanoSwapProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     pools,
     burnedLps,
     treasuryPayouts,
+    activities,
     swapHistory,
     limitOrders,
     dcaOrders,
@@ -459,6 +462,9 @@ export const NanoSwapProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     totalVolumeUsd,
     totalFeesCollectedUsd,
     totalDistributedTreasuryUsd,
+    wallet.connected,
+    wallet.address,
+    wallet.chainId,
   ]);
 
   const dismissToast = useCallback((id: string) => {
@@ -536,6 +542,7 @@ export const NanoSwapProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }, [fetchBalancesForAccount, wallet.address, wallet.chainId, wallet.connected]);
 
   const disconnectWallet = useCallback(() => {
+    try { localStorage.removeItem(AUTO_RECONNECT_KEY); } catch { /* storage may be unavailable */ }
     rawProviderRef.current = null;
     browserProviderRef.current = null;
     setWallet(EMPTY_WALLET);
@@ -558,6 +565,44 @@ export const NanoSwapProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         }
         rawProviderRef.current = walletOption.provider;
         browserProviderRef.current = provider;
+        const walletSaved = loadPersistedForWallet(chainId, address);
+        if (walletSaved) {
+          if (Array.isArray(walletSaved.tokens)) setTokens(walletSaved.tokens as TokenInfo[]);
+          if (Array.isArray(walletSaved.launchpadTokens)) setLaunchpadTokens(walletSaved.launchpadTokens as LaunchpadToken[]);
+          if (Array.isArray(walletSaved.pools)) setPools(walletSaved.pools as LiquidityPool[]);
+          if (Array.isArray(walletSaved.burnedLps)) setBurnedLps(walletSaved.burnedLps as BurnedLpRecord[]);
+          if (Array.isArray(walletSaved.treasuryPayouts)) setTreasuryPayouts(walletSaved.treasuryPayouts as TreasuryPayout[]);
+          if (Array.isArray(walletSaved.activities)) setActivities(walletSaved.activities as ActivityEvent[]);
+          if (Array.isArray(walletSaved.swapHistory)) setSwapHistory(walletSaved.swapHistory as SwapHistoryRecord[]);
+          if (Array.isArray(walletSaved.limitOrders)) setLimitOrders(walletSaved.limitOrders as LimitOrder[]);
+          if (Array.isArray(walletSaved.dcaOrders)) setDcaOrders(walletSaved.dcaOrders as DcaOrder[]);
+          if (Array.isArray(walletSaved.watchlist)) setWatchlist(walletSaved.watchlist as string[]);
+          if (Array.isArray(walletSaved.alerts)) setAlerts(walletSaved.alerts as PriceAlert[]);
+          if (Array.isArray(walletSaved.chatMessages)) setChatMessages(walletSaved.chatMessages as ChatMessage[]);
+          if (Array.isArray(walletSaved.chartMarkers)) setChartMarkers(walletSaved.chartMarkers as ChartTradeMarker[]);
+          if (typeof walletSaved.themeMode === 'string') setThemeMode(walletSaved.themeMode as ThemeMode);
+          if (typeof walletSaved.soundEnabled === 'boolean') setSoundEnabled(walletSaved.soundEnabled);
+          if (typeof walletSaved.gasSpeed === 'string') setGasSpeed(walletSaved.gasSpeed as GasSpeed);
+          if (typeof walletSaved.mevProtection === 'boolean') setMevProtection(walletSaved.mevProtection);
+          if (typeof walletSaved.language === 'string') setLanguage(walletSaved.language as AppLanguage);
+        } else {
+          setTokens(INITIAL_TOKENS);
+          setLaunchpadTokens(INITIAL_LAUNCHPAD_TOKENS);
+          setPools(INITIAL_POOLS);
+          setBurnedLps(INITIAL_BURNED_LP);
+          setTreasuryPayouts(INITIAL_TREASURY_PAYOUTS);
+          setActivities(INITIAL_ACTIVITIES);
+          setSwapHistory([]);
+          setLimitOrders(INITIAL_LIMIT_ORDERS);
+          setDcaOrders(INITIAL_DCA_ORDERS);
+          setWatchlist(['BNB', 'USDT', 'CAKE']);
+          setAlerts([]);
+          setChatMessages(INITIAL_CHAT_MESSAGES);
+          setChartMarkers([]);
+        }
+        try {
+          localStorage.setItem(AUTO_RECONNECT_KEY, JSON.stringify({ address: address.toLowerCase(), chainId, rdns: walletOption.rdns, name: walletOption.name }));
+        } catch { /* storage may be unavailable */ }
 
         setWallet((prev) => ({
           ...prev,
@@ -614,6 +659,26 @@ export const NanoSwapProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     },
     [disconnectWallet, fetchBalancesForAccount, pushToast, soundEnabled]
   );
+
+  const autoReconnectAttempted = useRef(false);
+  useEffect(() => {
+    if (autoReconnectAttempted.current || discoveredWallets.length === 0 || wallet.connected) return;
+    autoReconnectAttempted.current = true;
+    try {
+      const raw = localStorage.getItem(AUTO_RECONNECT_KEY);
+      if (!raw) return;
+      const savedSession = JSON.parse(raw) as { address?: string; chainId?: number; rdns?: string; name?: string };
+      if (!savedSession.address || !savedSession.rdns) return;
+      const candidate = discoveredWallets.find((item) => item.rdns === savedSession.rdns)
+        ?? discoveredWallets.find((item) => item.name === savedSession.name);
+      if (!candidate) return;
+      void candidate.provider.request({ method: 'eth_accounts' }).then((accounts) => {
+        const activeAccounts = Array.isArray(accounts) ? accounts as string[] : [];
+        if (!activeAccounts.some((account) => account.toLowerCase() === savedSession.address!.toLowerCase())) return;
+        return connectRealWallet(candidate);
+      }).catch(() => undefined);
+    } catch { /* ignore malformed or blocked storage */ }
+  }, [connectRealWallet, discoveredWallets, wallet.connected]);
 
   const switchNetwork = useCallback(
     async (targetChainId: SupportedChainId) => {
@@ -1368,16 +1433,22 @@ export const NanoSwapProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   );
 
   const resetDemoState = useCallback(() => {
-    localStorage.removeItem(STORAGE_KEY);
+    if (wallet.connected && wallet.address) localStorage.removeItem(walletStorageKey(wallet.chainId, wallet.address));
     setTokens(INITIAL_TOKENS);
     setLaunchpadTokens(INITIAL_LAUNCHPAD_TOKENS);
     setPools(INITIAL_POOLS);
     setBurnedLps(INITIAL_BURNED_LP);
     setTreasuryPayouts(INITIAL_TREASURY_PAYOUTS);
+    setActivities(INITIAL_ACTIVITIES);
     setSwapHistory([]);
+    setLimitOrders(INITIAL_LIMIT_ORDERS);
+    setDcaOrders(INITIAL_DCA_ORDERS);
+    setWatchlist(['BNB', 'USDT', 'CAKE']);
+    setAlerts([]);
+    setChatMessages(INITIAL_CHAT_MESSAGES);
     setChartMarkers([]);
     pushToast({ title: 'Preferences Reset', description: 'Local cache cleared.', variant: 'info' });
-  }, [pushToast]);
+  }, [pushToast, wallet.address, wallet.chainId, wallet.connected]);
 
   return (
     <NanoSwapContext.Provider
