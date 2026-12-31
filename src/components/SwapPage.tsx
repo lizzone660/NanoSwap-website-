@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDownUp,
-  ArrowRight,
   ChevronDown,
   Clock,
   ExternalLink,
@@ -12,7 +11,6 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
-  Star,
   Trash2,
   Wallet,
 } from 'lucide-react';
@@ -35,12 +33,9 @@ export const SwapPage: React.FC = () => {
   const {
     tokens,
     wallet,
-    activities,
     swapHistory,
     limitOrders,
     dcaOrders,
-    watchlist,
-    toggleWatchlist,
     importCustomToken,
     executeSwap,
     createLimitOrder,
@@ -48,7 +43,6 @@ export const SwapPage: React.FC = () => {
     createDcaOrder,
     cancelDcaOrder,
     protocolSettings,
-    totalVolumeUsd,
     promoTokensRemaining,
     navigateToLaunchCreator,
     setCompareModalOpen,
@@ -59,7 +53,6 @@ export const SwapPage: React.FC = () => {
     estimatedSwapGasUsd,
     explorerTxUrl,
     pendingTx,
-    chartMarkers,
     mevProtection,
     setMevProtection,
     t,
@@ -72,6 +65,18 @@ export const SwapPage: React.FC = () => {
   const [onChainQuoteOut, setOnChainQuoteOut] = useState<number | null>(null);
   const [quoteLoading, setQuoteLoading] = useState(false);
   const [slippagePct, setSlippagePct] = useState(0.5);
+  const slippageStorageKey = wallet.connected && wallet.address ? `nanoswap_v1_${wallet.chainId}_${wallet.address.toLowerCase()}_slippage_swap` : null;
+  useEffect(() => {
+    if (!slippageStorageKey) return;
+    try {
+      const stored = Number(localStorage.getItem(slippageStorageKey));
+      if (Number.isFinite(stored) && stored > 0 && stored <= 50) setSlippagePct(stored);
+    } catch { /* local storage may be unavailable */ }
+  }, [slippageStorageKey]);
+  useEffect(() => {
+    if (!slippageStorageKey) return;
+    try { localStorage.setItem(slippageStorageKey, String(slippagePct)); } catch { /* local storage may be unavailable */ }
+  }, [slippagePct, slippageStorageKey]);
   const [customSlippage, setCustomSlippage] = useState('');
   const [showSettings, setShowSettings] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
@@ -80,9 +85,6 @@ export const SwapPage: React.FC = () => {
   // Token selector modal with contract address search
   const [selectingSide, setSelectingSide] = useState<'from' | 'to' | null>(null);
   const [pickerQuery, setPickerQuery] = useState('');
-
-  // Pro Terminal Multi-Chart Split View (Feature 9)
-  const [multiChartMode, setMultiChartMode] = useState(false);
 
   // Limit Order State (Feature 10)
   const [limitSide, setLimitSide] = useState<'BUY' | 'SELL'>('BUY');
