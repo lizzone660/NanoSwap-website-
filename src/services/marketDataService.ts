@@ -503,7 +503,7 @@ export async function fetchOnChainTokenPrices(
   }
 
   await Promise.all(tokens.map(async (token) => {
-    const address = token.contractAddress;
+    const address = token.symbol.toUpperCase() === 'NANO' ? cfg.nanoToken : token.contractAddress;
     if (!isContractDeployed(address)) return;
     try {
       let priceBnb: number | null = null;
@@ -517,7 +517,11 @@ export async function fetchOnChainTokenPrices(
         const quoted = await fetchRealOnChainQuote({ chainId, fromAddress: address, toAddress: cfg.wbnb, fromAmount: 1, fromDecimals: token.decimals, toDecimals: 18 });
         if (quoted !== null && quoted > 0) priceBnb = quoted;
       }
-      if (priceBnb !== null && priceBnb > 0 && bnbUsd > 0) result[address.toLowerCase()] = { priceUsd: priceBnb * bnbUsd, source };
+      if (priceBnb !== null && priceBnb > 0 && bnbUsd > 0) {
+        const quote = { priceUsd: priceBnb * bnbUsd, source };
+        result[address.toLowerCase()] = quote;
+        result[token.symbol.toUpperCase()] = quote;
+      }
     } catch { /* no on-chain route for this token */ }
   }));
   return result;
