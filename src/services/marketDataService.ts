@@ -667,3 +667,15 @@ export async function fetchOnChainNanoCandles(
   const seconds = ({ '1M': 60, '5M': 300, '15M': 900, '1H': 3600, '4H': 14400, '1D': 86400, '1W': 604800 } as const)[timeframe];
   const buckets = new Map<number, { open: number; high: number; low: number; close: number; volume: number }>();
   for (const event of events) {
+    const bucket = Math.floor(event.timestamp / seconds) * seconds;
+    const current = buckets.get(bucket);
+    if (!current) buckets.set(bucket, { open: event.price, high: event.price, low: event.price, close: event.price, volume: event.volume });
+    else { current.high = Math.max(current.high, event.price); current.low = Math.min(current.low, event.price); current.close = event.price; current.volume += event.volume; }
+  }
+  const candles = [...buckets.entries()].sort((a, b) => a[0] - b[0]).slice(-limit).map(([ts, c]) => ({
+    time: timeframe === '1D' || timeframe === '1W' ? new Date(ts * 1000).toLocaleDateString() : new Date(ts * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    ...c,
+  }));
+  ONCHAIN_CANDLE_CACHE.set(cacheKey, { expiresAt: Date.now() + 25_000, candles });
+  return candles;
+}
