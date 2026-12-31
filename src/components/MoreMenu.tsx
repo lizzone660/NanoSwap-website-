@@ -1,6 +1,6 @@
 import React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Bell, BookOpen, Code2, Droplets, ExternalLink, Settings2, Vault, Wrench, X } from 'lucide-react';
+import { Bell, BookOpen, Bot, Code2, Droplets, ExternalLink, Settings2, Vault, Wrench, X } from 'lucide-react';
 import { useNanoSwap } from '../context/NanoSwapContext';
 import type { NavPage } from '../types/nanoswap';
 
@@ -12,6 +12,7 @@ export const MoreMenu: React.FC<Props> = ({open,onClose,onNavigate}) => {
     {label:'Liquidity Pools',description:'Add or remove liquidity',icon:<Droplets/>,run:()=>onNavigate('pools')},
     {label:'Tools & Automation',description:'Protocol utilities and advanced tools',icon:<Wrench/>,run:()=>onNavigate('tools')},
     {label:'Treasury',description:'Protocol treasury and distributions',icon:<Vault/>,run:()=>onNavigate('treasury')},
+    {label:'Market Making Bot',description:'License, fund and track isolated token strategies',icon:<Bot/>,run:()=>onNavigate('market-making-bot')},
     {label:'Price Alerts',description:'Manage token and curve alerts',icon:<Bell/>,run:()=>setAlertsModalOpen(true)},
     {label:'Watchlist',description:'Saved tokens and markets',icon:<Settings2/>,run:()=>setWatchlistOpen(true)},
     {label:'Documentation',description:'Protocol guides and tokenomics',icon:<BookOpen/>,run:()=>setDocsModalOpen(true)},
