@@ -13,7 +13,7 @@ export const NANO_CREATOR_SUITE_BOT_ABI = [
  "event BotStrategyLicensed(address indexed user,address indexed token,uint8 licensedTier)"
 ] as const;
 export const NANO_MM_VAULT_BOT_ABI = [
- "function strategies(address user,address token) view returns (uint256 wbnbBalance,uint256 tokenInventory,uint256 costBasisWbnb,uint256 realizedProfit,bool active,uint8 licensedTier)",
+ "function strategies(address user,address token) view returns (uint256 wbnbBalance,uint256 tokenInventory,uint256 costBasisWbnb,uint256 realizedProfit,uint256 purchasedTokenInventory,bool active,uint8 licensedTier)",
  "function configureStrategy(address token,bool active)",
  "function depositStrategy(address token,uint256 wbnbAmount,uint256 tokenAmount)",
  "function withdrawStrategy(address token,uint256 wbnbAmount,uint256 tokenAmount)",
