@@ -613,6 +613,7 @@ export const NanoSwapProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         }
         rawProviderRef.current = walletOption.provider;
         browserProviderRef.current = provider;
+        let activeChainId = chainId;
         hydrateWalletStorage(chainId, address);
         try {
           localStorage.setItem(AUTO_RECONNECT_KEY, JSON.stringify({ address: address.toLowerCase(), chainId, rdns: walletOption.rdns, name: walletOption.name }));
@@ -637,7 +638,8 @@ export const NanoSwapProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           if (!list || list.length === 0) {
             disconnectWallet();
           } else {
-            hydrateWalletStorage(chainId, list[0]);
+            hydrateWalletStorage(activeChainId, list[0]);
+            try { localStorage.setItem(AUTO_RECONNECT_KEY, JSON.stringify({ address: list[0].toLowerCase(), chainId: activeChainId, rdns: walletOption.rdns, name: walletOption.name })); } catch { /* storage may be unavailable */ }
             setWallet((prev) => ({ ...prev, address: list[0] }));
             if (browserProviderRef.current) {
               fetchBalancesForAccount(browserProviderRef.current, list[0], chainId);
@@ -647,6 +649,8 @@ export const NanoSwapProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
         walletOption.provider.on?.('chainChanged', (hexChain: unknown) => {
           const nextChain = parseInt(hexChain as string, 16);
+          activeChainId = nextChain;
+          try { localStorage.setItem(AUTO_RECONNECT_KEY, JSON.stringify({ address: address.toLowerCase(), chainId: nextChain, rdns: walletOption.rdns, name: walletOption.name })); } catch { /* storage may be unavailable */ }
           hydrateWalletStorage(nextChain, address);
           setWallet((prev) => ({ ...prev, chainId: nextChain }));
           if (rawProviderRef.current) {
@@ -1590,4 +1594,3 @@ export function useNanoSwap() {
   const ctx = useContext(NanoSwapContext);
   if (!ctx) throw new Error('useNanoSwap must be used within NanoSwapProvider');
   return ctx;
-}
