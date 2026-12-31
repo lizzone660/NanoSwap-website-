@@ -8,6 +8,7 @@ import { ProTradePage } from './components/ProTradePage';
 import { PoolsPage } from './components/PoolsPage';
 import { ToolsPage } from './components/ToolsPage';
 import { TreasuryPage } from './components/TreasuryPage';
+import { MarketMakingBotPage } from './components/MarketMakingBotPage';
 import { WalletModal } from './components/WalletModal';
 import { SmartContractsModal } from './components/SmartContractsModal';
 import { DocsModal } from './components/DocsModal';
@@ -86,7 +87,7 @@ const AppShell: React.FC = () => {
 
           {primaryTab === 'portfolio' && !secondaryPage && <PortfolioView/>}
 
-          {primaryTab === 'more' && secondaryPage && <div className="pt-3 sm:pt-5">{secondaryPage==='pools'?<PoolsPage/>:secondaryPage==='tools'?<ToolsPage/>:secondaryPage==='treasury'?<TreasuryPage/>:secondaryPage==='pro-trade'?<ProTradePage/>:secondaryPage==='launchpad'?<ProtocolHubPage activeTab="launchpad"/>:<SwapPage/>}</div>}
+          {primaryTab === 'more' && secondaryPage && <div className="pt-3 sm:pt-5">{secondaryPage==='pools'?<PoolsPage/>:secondaryPage==='tools'?<ToolsPage/>:secondaryPage==='treasury'?<TreasuryPage/>:secondaryPage==='market-making-bot'?<MarketMakingBotPage/>:secondaryPage==='pro-trade'?<ProTradePage/>:secondaryPage==='launchpad'?<ProtocolHubPage activeTab="launchpad"/>:<SwapPage/>}</div>}
           {primaryTab === 'more' && !secondaryPage && <div className="mx-auto max-w-xl px-4 py-12 text-center"><div className="mx-auto mb-4 w-fit rounded-2xl bg-[#00F5D4]/10 p-4 text-[#00F5D4]"><Sparkles className="h-7 w-7"/></div><h1 className="font-display text-2xl font-bold text-white">More from NanoSwap</h1><p className="mt-2 text-sm text-slate-400">Protocol tools, liquidity, treasury, alerts, documentation and settings.</p><button onClick={()=>setMoreOpen(true)} className="mt-5 rounded-xl border border-[#00F5D4]/35 bg-[#00F5D4]/10 px-5 py-2.5 text-sm font-semibold text-[#00F5D4]">Open menu</button></div>}
         </div>
       </main>
