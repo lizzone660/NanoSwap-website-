@@ -2,7 +2,7 @@
 export const NANO_MM_VAULT_ABI = [
  "function treasury() view returns (address)", "function nano() view returns (address)", "function wbnb() view returns (address)",
  "function nanoRouter() view returns (address)", "function pancakeRouter() view returns (address)", "function biswapRouter() view returns (address)",
- "function keeperSigner() view returns (address)", "function keepers(address) view returns (bool)", "function licenseManagers(address) view returns (bool)",
+ "function keeperSigner() view returns (address)", "function keepers(address) view returns (bool)", "function licenseManagers(address) view returns (bool)", "function licenseManager() view returns (address)",
  "function strategyLicenseExpiry(address user,address token) view returns (uint64)",
  "function strategies(address user,address token) view returns (uint256 wbnbBalance,uint256 tokenInventory,uint256 costBasisWbnb,uint256 realizedProfit,uint256 purchasedTokenInventory,bool active,uint8 licensedTier)",
  "function setKeeper(address keeper,bool allowed)", "function setKeeperSigner(address signer)", "function setLicenseManager(address manager,bool allowed)",
