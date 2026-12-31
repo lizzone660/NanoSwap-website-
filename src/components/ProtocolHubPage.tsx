@@ -149,7 +149,7 @@ export function ProtocolHubPage({ activeTab = 'launchpad', onTabChange }: { acti
   const { wallet, bnbPriceUsd, pushToast } = useNanoSwap();
   const chain = useMemo(() => getDeployedForChain(wallet.chainId) as Record<string, any>, [wallet.chainId]);
   const [created, setCreated] = useState(0);
-  const [promoCount, setPromoCount] = useState(200);
+  const [promoCount, setPromoCount] = useState(500);
   const [tokenDeployerReady, setTokenDeployerReady] = useState(false);
   const [minPromo, setMinPromo] = useState('0');
   const [minStandard, setMinStandard] = useState('0');
@@ -431,7 +431,7 @@ export function ProtocolHubPage({ activeTab = 'launchpad', onTabChange }: { acti
             <label className="text-xs text-slate-400">Creator sell tax (%)<input type="number" min="0" max="5" step="0.01" value={creatorSellTax} onChange={e => setCreatorSellTax(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none" /></label>
           </div>
           <div><div className="mb-2 flex items-center justify-between"><span className="text-xs font-semibold text-slate-300">Graduation venues · bitmask {selectedMask}</span><span className="text-[10px] text-[#00F5D4]">Equal reserve split</span></div><div className="grid grid-cols-3 gap-2">{selectedVenues.map(v => <button type="button" key={v.bit} onClick={() => { if (v.bit !== 1) setSelectedMask(mask => (mask ^ v.bit) | 1); }} className={`rounded-xl border px-2 py-3 text-xs font-semibold ${selectedMask & v.bit ? 'border-[#00F5D4]/50 bg-[#00F5D4]/10 text-[#00F5D4]' : 'border-white/10 bg-black/20 text-slate-500'}`}>{v.label}<span className="mt-1 block text-[9px] opacity-70">{v.bit === 1 ? 'Mandatory · Locked' : (selectedMask & v.bit ? 'Included' : 'Excluded')}</span></button>)}</div><p className="mt-2 text-[10px] text-slate-500">1 NanoSwap (mandatory) · 2 PancakeSwap · 4 Biswap · 7 all three. Selected venues receive equal reserve shares. LP recipient is the dead address.</p></div>
-          <div className="grid grid-cols-2 gap-2"><Metric label="Promo initial buy minimum" value={minPromo === '0' ? '$25 equivalent' : `${Number(minPromo).toFixed(5)} BNB`} /><Metric label="Standard initial buy minimum" value={minStandard === '0' ? '$10 equivalent' : `${Number(minStandard).toFixed(5)} BNB`} /></div>
+          <div className="grid grid-cols-2 gap-2"><Metric label="Promo initial buy minimum" value={minPromo === '0' ? '$0 · free' : `${Number(minPromo).toFixed(5)} BNB`} /><Metric label="Standard initial buy minimum" value={minStandard === '0' ? '$1 equivalent' : `${Number(minStandard).toFixed(5)} BNB`} /></div>
           <button disabled={busy || selectedMask === 0 || !isContractDeployed(launchpadAddress) || !tokenDeployerReady} className="led-btn-primary w-full rounded-xl py-3 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-40">{busy ? 'Confirming wallet transaction…' : isContractDeployed(launchpadAddress) ? 'Create token on BSC' : 'Launchpad address not configured'}</button>
           {!isContractDeployed(launchpadAddress) && <p className="text-[10px] text-[#FFBE0B]">This is a deployment gate, not a simulated launch. Configure the verified address before enabling transactions.</p>}
           {isContractDeployed(launchpadAddress) && !tokenDeployerReady && <p className="text-[10px] text-[#FFBE0B]">This address is not yet configured with the immutable-fee token deployer. New contract deployment is required before token creation is enabled.</p>}
