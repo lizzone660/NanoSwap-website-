@@ -5,9 +5,6 @@ import {
   ChevronDown,
   Clock,
   ExternalLink,
-  Grid2x2,
-  Layers,
-  Maximize2,
   Plus,
   RefreshCw,
   Rocket,
@@ -17,15 +14,11 @@ import {
   Sparkles,
   Star,
   Trash2,
-  TrendingUp,
   Wallet,
 } from 'lucide-react';
 import { useNanoSwap } from '../context/NanoSwapContext';
 import { isStablecoinPair } from '../utils/fees';
 import { TokenAvatar } from './TokenAvatar';
-import { TradingChart } from './TradingChart';
-import { FeeSavingsCalculator } from './FeeSavingsCalculator';
-import { BurnFloorTreasuryWidget } from './BurnFloorTreasuryWidget';
 import { fetchRealOnChainQuote } from '../services/marketDataService';
 
 type SwapTab = 'swap' | 'limit' | 'dca';
@@ -229,161 +222,9 @@ export const SwapPage: React.FC = () => {
       </div>
 
       {/* Main Split Grid */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        {/* LEFT: Charts + Fee Savings Calculator + Live Feed */}
-        <div className="xl:col-span-7 space-y-6">
-          <div className="glass-panel rounded-3xl p-5 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-4 border-b border-white/[0.08]">
-              <div className="flex items-center gap-3">
-                <TokenAvatar symbol={chartToken.symbol} accentColor={chartToken.accentColor} size={38} />
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h2 className="font-display font-bold text-lg text-white">
-                      {multiChartMode ? 'Pro Terminal (2x2 Split View)' : `${chartToken.symbol} / USDT`}
-                    </h2>
-                    {!multiChartMode && (
-                      <button
-                        onClick={() => toggleWatchlist(chartToken.symbol)}
-                        className="text-slate-400 hover:text-[#FFBE0B]"
-                        title="Star token to Watchlist"
-                      >
-                        <Star
-                          className={`w-4 h-4 ${
-                            watchlist.includes(chartToken.symbol) ? 'fill-[#FFBE0B] text-[#FFBE0B]' : ''
-                          }`}
-                        />
-                      </button>
-                    )}
-                  </div>
-                  <p className="text-xs font-mono-num text-slate-400">
-                    24h Vol ${(totalVolumeUsd / 1_000_000).toFixed(2)}M · {isStableRoute ? '0.00% Zero-Fee Stable Pair' : '0.10% Native LP Fee'}
-                  </p>
-                </div>
-              </div>
-
-              {/* Multi-Chart Pro Terminal Mode Toggle (Feature 9) */}
-              <div className="flex p-1 rounded-xl bg-white/[0.04] border border-white/10">
-                <button
-                  onClick={() => setMultiChartMode(false)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 ${
-                    !multiChartMode ? 'bg-[#00F5D4]/18 text-[#00F5D4]' : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  <Maximize2 className="w-3.5 h-3.5" /> Single
-                </button>
-                <button
-                  onClick={() => setMultiChartMode(true)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 ${
-                    multiChartMode ? 'bg-[#00F5D4]/18 text-[#00F5D4]' : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  <Grid2x2 className="w-3.5 h-3.5" /> 2x2 Grid
-                </button>
-              </div>
-            </div>
-
-            {multiChartMode ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {tokens.slice(0, 4).map((tok) => (
-                  <div key={tok.symbol} className="p-3 rounded-2xl bg-[#050912] border border-white/10">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="font-display font-bold text-sm text-white flex items-center gap-1.5">
-                        <TokenAvatar symbol={tok.symbol} size={20} accentColor={tok.accentColor} />
-                        {tok.symbol}/USDT
-                      </span>
-                      <span className={`text-xs font-mono-num ${tok.change24h >= 0 ? 'text-[#39FF14]' : 'text-rose-400'}`}>
-                        {tok.change24h >= 0 ? '+' : ''}{tok.change24h.toFixed(1)}%
-                      </span>
-                    </div>
-                    <TradingChart
-                      symbol={tok.symbol}
-                      currentPrice={tok.priceUsd}
-                      change24h={tok.change24h}
-                      accentColor={tok.accentColor}
-                      poolAddress={tok.pairAddress}
-                    />
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <TradingChart
-                symbol={chartToken.symbol}
-                currentPrice={chartToken.priceUsd}
-                change24h={chartToken.change24h}
-                accentColor={chartToken.accentColor}
-                poolAddress={chartToken.pairAddress}
-                entryPrice={wallet.connected ? wallet.avgEntryPrices[chartToken.symbol] : undefined}
-                markers={chartMarkers}
-              />
-            )}
-          </div>
-
-          {/* Interactive Global Fee Savings Calculator (Feature 16) */}
-          <FeeSavingsCalculator />
-
-          {/* Live Burn Floor & Treasury Counter */}
-          <BurnFloorTreasuryWidget />
-
-          {/* Live On-Chain Feed */}
-          <div className="glass-panel rounded-3xl p-5 sm:p-6">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <TrendingUp className="w-4 h-4 text-[#00F5D4]" />
-                <h3 className="font-display font-bold text-base text-white">
-                  Live On-Chain Swap &amp; Whale Feed
-                </h3>
-              </div>
-            </div>
-            <div className="divide-y divide-white/[0.06]">
-              {activities.length === 0 ? (
-                <div className="py-8 text-center space-y-1">
-                  <p className="text-sm text-slate-300 font-medium">Listening to live BNB Smart Chain blocks...</p>
-                  <p className="text-xs text-slate-500">Confirmed on-chain swaps from the WBNB/USDT pool and your wallet appear here automatically.</p>
-                </div>
-              ) : (
-                activities.slice(0, 7).map((ev) => {
-                  const col = {
-                    cyan: 'text-[#00F5D4]',
-                    green: 'text-[#39FF14]',
-                    violet: 'text-[#C77DFF]',
-                    amber: 'text-[#FFBE0B]',
-                    crimson: 'text-rose-400',
-                  }[ev.accent];
-                  return (
-                    <div key={ev.id} className="py-2.5 flex items-center justify-between gap-4">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 text-xs">
-                          <span className={`font-mono-num font-semibold ${col}`}>
-                            {ev.isWhale ? 'WHALE' : ev.type}
-                          </span>
-                          <span className="text-slate-500">·</span>
-                          <span className="font-mono-num text-slate-400">{ev.wallet}</span>
-                          <span className="text-slate-500">·</span>
-                          <span className="text-slate-500">{timeAgo(ev.timestamp)}</span>
-                        </div>
-                        <p className="text-sm text-slate-200 truncate">{ev.summary}</p>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <p className="text-sm font-mono-num font-semibold text-white">{ev.amountText}</p>
-                        <a
-                          href={`https://bscscan.com/tx/${ev.txHash}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-[11px] font-mono-num text-slate-400 hover:text-[#00F5D4]"
-                        >
-                          {ev.txHash.slice(0, 7)} <ExternalLink className="w-2.5 h-2.5" />
-                        </a>
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </div>
-        </div>
-
+      <div className="mx-auto grid w-full max-w-2xl grid-cols-1 gap-6 items-start">
         {/* RIGHT: Universal Swap / Limit / DCA Card */}
-        <div className="xl:col-span-5 space-y-5">
+        <div className="w-full space-y-5">
           <div className="glass-panel-cyan rounded-3xl p-5 sm:p-6">
             {/* Swap | Limit | DCA Tabs (Feature 10) */}
             <div className="flex items-center justify-between gap-2 mb-4">
@@ -766,35 +607,37 @@ export const SwapPage: React.FC = () => {
             )}
           </div>
 
-          {/* Multi-Hop Smart Route Visualizer */}
-          <div className="glass-panel rounded-3xl p-5">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <Layers className="w-4 h-4 text-[#9D4EDD]" />
-                <h3 className="font-display font-bold text-sm text-white">Multi-Hop Route</h3>
-              </div>
-              <span className="text-[11px] font-mono-num text-[#00F5D4]">
-                {isNativeRoute ? 'NanoSwap Native' : 'Universal Router'}
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-[#050912] border border-white/10">
-              <TokenAvatar symbol={fromToken.symbol} accentColor={fromToken.accentColor} size={30} />
-              <ArrowRight className="w-4 h-4 text-[#00F5D4]" />
-              <div className="flex-1 text-center px-2 py-1.5 rounded-xl border border-dashed border-[#00F5D4]/45 bg-[#00F5D4]/[0.06]">
-                <p className="text-[11px] font-semibold text-white">
-                  {isStableRoute
-                    ? 'NanoSwap Stable Pool (0.00%)'
-                    : isNativeRoute
-                    ? 'NanoSwap Pool (0.10%)'
-                    : toToken.externalRouter || 'PancakeSwap V3'}
-                </p>
-              </div>
-              <ArrowRight className="w-4 h-4 text-[#39FF14]" />
-              <TokenAvatar symbol={toToken.symbol} accentColor={toToken.accentColor} size={30} />
-            </div>
-          </div>
+
         </div>
       </div>
+
+      <section className="mx-auto mt-6 w-full max-w-5xl rounded-3xl border border-white/10 bg-[#07101d]/90 p-4 sm:p-6">
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-[.18em] text-[#00F5D4]">Market feed</p>
+            <h2 className="mt-1 font-display text-lg font-bold text-white">Live Tokens &amp; Coins</h2>
+          </div>
+          <span className="text-[10px] text-slate-500">Latest available market snapshots</span>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[560px] text-left text-xs">
+            <thead className="border-b border-white/10 text-[10px] uppercase tracking-wider text-slate-500">
+              <tr><th className="pb-3 font-semibold">Asset</th><th className="pb-3 text-right font-semibold">Price (USD)</th><th className="pb-3 text-right font-semibold">24h</th><th className="pb-3 text-right font-semibold">Volume</th><th className="pb-3 text-right font-semibold">Liquidity</th></tr>
+            </thead>
+            <tbody className="divide-y divide-white/[0.06]">
+              {tokens.filter((token) => token.contractAddress !== '0x0000000000000000000000000000000000000000').map((token) => (
+                <tr key={token.symbol} className="hover:bg-white/[0.025]">
+                  <td className="py-3"><div className="flex items-center gap-2"><TokenAvatar symbol={token.symbol} accentColor={token.accentColor} size={26}/><div><p className="font-semibold text-white">{token.symbol}</p><p className="text-[10px] text-slate-500">{token.name}</p></div></div></td>
+                  <td className="py-3 text-right font-mono-num text-white">${token.priceUsd < 0.01 ? token.priceUsd.toPrecision(4) : token.priceUsd.toFixed(4)}</td>
+                  <td className={`py-3 text-right font-mono-num ${token.change24h >= 0 ? 'text-[#39FF14]' : 'text-rose-400'}`}>{token.change24h >= 0 ? '+' : ''}{token.change24h.toFixed(2)}%</td>
+                  <td className="py-3 text-right font-mono-num text-slate-300">${token.volume24hUsd.toLocaleString(undefined,{maximumFractionDigits:0})}</td>
+                  <td className="py-3 text-right font-mono-num text-slate-300">${token.liquidityUsd.toLocaleString(undefined,{maximumFractionDigits:0})}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
   );
 };
