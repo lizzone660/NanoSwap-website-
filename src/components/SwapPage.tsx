@@ -17,6 +17,7 @@ import {
 import { useNanoSwap } from '../context/NanoSwapContext';
 import { isStablecoinPair } from '../utils/fees';
 import { TokenAvatar } from './TokenAvatar';
+import { NanoInstantTradePanel } from './NanoInstantTradePanel';
 import { fetchRealOnChainQuote, fetchOnChainTokenPrices, hasConfiguredNanoMarket, OnChainTokenPrice } from '../services/marketDataService';
 
 type SwapTab = 'swap' | 'limit' | 'dca';
@@ -246,6 +247,7 @@ export const SwapPage: React.FC = () => {
       <div className="mx-auto grid w-full max-w-2xl grid-cols-1 gap-6 items-start">
         {/* RIGHT: Universal Swap / Limit / DCA Card */}
         <div className="w-full space-y-5">
+          <NanoInstantTradePanel />
           <div className="glass-panel-cyan rounded-3xl p-5 sm:p-6">
             {/* Swap | Limit | DCA Tabs (Feature 10) */}
             <div className="flex items-center justify-between gap-2 mb-4">
