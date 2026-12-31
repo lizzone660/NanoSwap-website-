@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Loader2, RefreshCw } from 'lucide-react';
 import { CandlePoint, ChartTradeMarker } from '../types/nanoswap';
-import { ChartTimeframe, fetchGeckoOhlcv } from '../services/marketDataService';
+import { ChartTimeframe, fetchGeckoOhlcv, fetchOnChainNanoCandles } from '../services/marketDataService';
 import { OFFICIAL_WBNB_USDT_POOL } from '../config/web3Config';
 
 interface TradingChartProps {
   symbol: string;
+  chainId?: number;
   currentPrice: number;
   change24h: number;
   accentColor?: string;
@@ -21,6 +22,7 @@ const TIMEFRAMES: ChartTimeframe[] = ['1M', '5M', '15M', '1H', '4H', '1D', '1W']
 
 export const TradingChart: React.FC<TradingChartProps> = ({
   symbol,
+  chainId = 56,
   currentPrice,
   change24h,
   accentColor = '#00F5D4',
@@ -37,6 +39,7 @@ export const TradingChart: React.FC<TradingChartProps> = ({
   const [series, setSeries] = useState<CandlePoint[]>([]);
   const [loading, setLoading] = useState(true);
   const [lastUpdated, setLastUpdated] = useState<number | null>(null);
+  const [dataSource, setDataSource] = useState<'on-chain' | 'external-prelaunch' | 'pre-launch'>('external-prelaunch');
 
   const activePool = poolAddress && /^0x[a-fA-F0-9]{40}$/.test(poolAddress)
     ? poolAddress
@@ -47,9 +50,17 @@ export const TradingChart: React.FC<TradingChartProps> = ({
 
     const load = async (initial = false) => {
       if (initial) setLoading(true);
-      const data = await fetchGeckoOhlcv(activePool, timeframe, 48);
+      let data = await fetchOnChainNanoCandles(chainId, timeframe, 48, symbol);
+      let source: 'on-chain' | 'external-prelaunch' | 'pre-launch' = 'on-chain';
+      if (data === null) {
+        data = await fetchGeckoOhlcv(activePool, timeframe, 48);
+        source = 'external-prelaunch';
+      } else if (data.length === 0) {
+        source = 'pre-launch';
+      }
       if (!cancelled) {
         setSeries(data);
+        setDataSource(source);
         setLastUpdated(Date.now());
         setLoading(false);
       }
@@ -61,7 +72,7 @@ export const TradingChart: React.FC<TradingChartProps> = ({
       cancelled = true;
       clearInterval(interval);
     };
-  }, [activePool, timeframe]);
+  }, [activePool, timeframe, chainId]);
 
   const width = 880;
   const height = tall ? 430 : 290;
@@ -146,6 +157,10 @@ export const TradingChart: React.FC<TradingChartProps> = ({
   return (
     <div className="w-full">
       {/* Toolbar */}
+      <div className="mb-2 flex items-center justify-between gap-2 text-[10px] text-slate-500">
+        <span>{dataSource === 'on-chain' ? 'ON-CHAIN SWAP EVENTS' : dataSource === 'pre-launch' ? 'PRE-LAUNCH · NO ON-CHAIN SWAPS' : 'EXTERNAL MARKET HISTORY · PRE-DEPLOYMENT'}</span>
+        {lastUpdated ? <span>Updated {new Date(lastUpdated).toLocaleTimeString()}</span> : null}
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div className="flex flex-wrap items-baseline gap-3">
           <span className="font-display font-bold text-2xl text-white font-mono-num">
@@ -214,12 +229,12 @@ export const TradingChart: React.FC<TradingChartProps> = ({
         {loading && series.length === 0 ? (
           <div className={`flex flex-col items-center justify-center gap-2 text-xs text-slate-400 ${tall ? 'h-[330px] sm:h-[430px]' : 'h-[250px] sm:h-[290px]'}`}>
             <Loader2 className="w-6 h-6 animate-spin text-[#00F5D4]" />
-            <span>Loading real BSC OHLCV candles from GeckoTerminal...</span>
+            <span>{dataSource === 'on-chain' ? 'Loading NanoSwap on-chain swap events…' : 'Loading external market candles…'}</span>
           </div>
         ) : series.length === 0 ? (
           <div className={`flex flex-col items-center justify-center gap-2 text-xs text-slate-400 text-center px-6 ${tall ? 'h-[330px] sm:h-[430px]' : 'h-[250px] sm:h-[290px]'}`}>
-            <p className="text-white font-semibold">Live OHLCV temporarily unavailable</p>
-            <p className="text-slate-500">Pool {activePool.slice(0, 10)}... returned no candles for {timeframe}. Will retry automatically every 15s.</p>
+            <p className="text-white font-semibold">{dataSource === 'pre-launch' ? 'Pre-launch · no on-chain swaps yet' : 'Live candles temporarily unavailable'}</p>
+            <p className="text-slate-500">{dataSource === 'pre-launch' ? `No NanoMigrationController or Nano pool swap events were found for ${timeframe}.` : `Pool ${activePool.slice(0, 10)}... returned no candles for ${timeframe}. Will retry automatically.`}</p>
           </div>
         ) : (
           <svg
