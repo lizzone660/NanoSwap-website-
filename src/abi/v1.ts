@@ -118,6 +118,7 @@ export const NANO_AGGREGATOR_ROUTER_ABI = [
 export const NANO_LENS_ABI = [
  "function configure(address nano,address nanoRouter,address pancakeRouter,address biswapRouter,address curve)",
  "function configureAuthoritativeSources(address launchpad,address migrationController)",
+ "function snapshot(address[] pairs,address quoteToken,uint256 quoteAmount) view returns (((address pair,address token0,address token1,uint112 reserve0,uint112 reserve1,uint32 updatedAt)[] pools,uint256 curveRaisedUsd,uint256 curveTargetUsd,uint256 promoSpotsRemaining,uint256 nanoSwapPrice,uint256 pancakePrice,uint256 biswapPrice,int256 pancakeSpreadBps,int256 biswapSpreadBps))",
  "event SourcesConfigured(address indexed nano,address indexed launchpad,address indexed migrationController)"
 ] as const;
 
