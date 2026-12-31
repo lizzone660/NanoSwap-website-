@@ -86,6 +86,7 @@ export const TopNav: React.FC = () => {
     pools: t.navPools,
     tools: t.navTools,
     treasury: t.navTreasury,
+    'market-making-bot': 'Market Making Bot',
   };
 
   const tickerItems = activities.slice(0, 12);
