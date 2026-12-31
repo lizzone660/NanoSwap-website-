@@ -40,9 +40,12 @@ export function getDeployedForChain(chainId: number = DEFAULT_CHAIN_ID) {
   return {
     ...base,
     nanoToken: pick('VITE_NANO_TOKEN_ADDRESS', base.nanoToken),
+    nanoMigrationController: pick('VITE_NANO_MIGRATION_CONTROLLER_ADDRESS', base.nanoMigrationController ?? ZERO_ADDRESS),
+    nanoLens: pick('VITE_NANO_LENS_ADDRESS', base.nanoLens ?? ZERO_ADDRESS),
     nanoLaunchpad: pick('VITE_NANO_LAUNCHPAD_ADDRESS', base.nanoLaunchpad),
     nanoDexRouter: pick('VITE_NANO_DEX_ROUTER_ADDRESS', base.nanoDexRouter ?? ZERO_ADDRESS),
     nanoDexFactory: pick('VITE_NANO_DEX_FACTORY_ADDRESS', base.nanoDexFactory ?? ZERO_ADDRESS),
+    v3: { ...base.v3, singletonPool: pick('VITE_NANO_V3_SINGLETON_POOL_ADDRESS', base.v3?.singletonPool ?? ZERO_ADDRESS) },
     nanoMMVault: pick('VITE_NANO_MM_VAULT_ADDRESS', base.nanoMMVault ?? ZERO_ADDRESS),
     nanoArenaStaking: pick('VITE_NANO_ARENA_STAKING_ADDRESS', base.nanoArenaStaking ?? ZERO_ADDRESS),
     nanoSmartOrders: pick('VITE_NANO_SMART_ORDERS_ADDRESS', base.nanoSmartOrders ?? ZERO_ADDRESS),
