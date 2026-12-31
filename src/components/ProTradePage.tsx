@@ -42,6 +42,18 @@ export const ProTradePage: React.FC = () => {
   const [tpStr, setTpStr] = useState<string>('');
   const [slStr, setSlStr] = useState<string>('');
   const [slippagePct, setSlippagePct] = useState<number>(0.5);
+  const slippageStorageKey = wallet.connected && wallet.address ? `nanoswap_v1_${wallet.chainId}_${wallet.address.toLowerCase()}_slippage_pro-trade` : null;
+  useEffect(() => {
+    if (!slippageStorageKey) return;
+    try {
+      const stored = Number(localStorage.getItem(slippageStorageKey));
+      if (Number.isFinite(stored) && stored > 0 && stored <= 50) setSlippagePct(stored);
+    } catch { /* local storage may be unavailable */ }
+  }, [slippageStorageKey]);
+  useEffect(() => {
+    if (!slippageStorageKey) return;
+    try { localStorage.setItem(slippageStorageKey, String(slippagePct)); } catch { /* local storage may be unavailable */ }
+  }, [slippagePct, slippageStorageKey]);
   const [submittingSide, setSubmittingSide] = useState<'BUY' | 'SELL' | null>(null);
 
   const tradableTokens = useMemo(
