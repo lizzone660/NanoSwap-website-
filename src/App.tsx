@@ -22,14 +22,13 @@ import type { NavPage } from './types/nanoswap';
 const AppShell: React.FC = () => {
   const { activePage, setActivePage, pendingTx, clearPendingTx, explorerTxUrl, wallet, switchNetwork, t } = useNanoSwap();
   const [primaryTab, setPrimaryTab] = React.useState<PrimaryTab>('trade');
-  const [tradeView, setTradeView] = React.useState<'swap' | 'pro-trade'>('swap');
   const [protocolTab, setProtocolTab] = React.useState<ProtocolHubTab>('launchpad');
   const [moreOpen, setMoreOpen] = React.useState(false);
   const [secondaryPage, setSecondaryPage] = React.useState<NavPage | null>(null);
 
   React.useEffect(() => {
-    if (activePage === 'swap') { setPrimaryTab('trade'); setTradeView('swap'); setSecondaryPage(null); }
-    else if (activePage === 'pro-trade') { setPrimaryTab('trade'); setTradeView('pro-trade'); setSecondaryPage(null); }
+    if (activePage === 'swap') { setPrimaryTab('trade'); setSecondaryPage(null); }
+    else if (activePage === 'pro-trade') { setPrimaryTab('more'); setSecondaryPage('pro-trade'); }
     else if (activePage === 'launchpad') { setPrimaryTab('tokens'); setProtocolTab('launchpad'); setSecondaryPage(null); }
   }, [activePage]);
 
@@ -79,8 +78,8 @@ const AppShell: React.FC = () => {
       <main className="app-shell-scroll relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-24 touch-pan-y md:pb-6">
         <div className="mx-auto w-full max-w-[1440px] px-0 sm:px-4">
           {primaryTab === 'trade' && !secondaryPage && <div className="mx-auto max-w-6xl px-2 pt-3 sm:px-2 sm:pt-5">
-            <div className="mb-4 flex items-center justify-between gap-3"><div><p className="text-[10px] font-semibold uppercase tracking-[.2em] text-[#00F5D4]">Non-custodial exchange</p><h1 className="mt-1 font-display text-xl font-bold text-white sm:text-2xl">Trade assets</h1></div><div className="flex rounded-xl border border-white/10 bg-white/[.03] p-1"><button onClick={()=>setTradeView('swap')} className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold ${tradeView==='swap'?'bg-[#00F5D4]/12 text-[#00F5D4]':'text-slate-400'}`}><ArrowLeftRight className="h-3.5 w-3.5"/>Swap</button><button onClick={()=>setTradeView('pro-trade')} className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold ${tradeView==='pro-trade'?'bg-[#00F5D4]/12 text-[#00F5D4]':'text-slate-400'}`}><CandlestickChart className="h-3.5 w-3.5"/>Pro Trade</button></div></div>
-            <AnimatePresence mode="wait"><motion.div key={tradeView} initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-6}} transition={{duration:.16}}>{tradeView==='swap'?<SwapPage/>:<ProTradePage/>}</motion.div></AnimatePresence>
+            <div className="mb-4"><p className="text-[10px] font-semibold uppercase tracking-[.2em] text-[#00F5D4]">Non-custodial exchange</p><h1 className="mt-1 font-display text-xl font-bold text-white sm:text-2xl">Trade assets</h1></div>
+            <AnimatePresence mode="wait"><motion.div key="swap" initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-6}} transition={{duration:.16}}><SwapPage/></motion.div></AnimatePresence>
           </div>}
 
           {primaryTab === 'tokens' && !secondaryPage && <div className="pt-3 sm:pt-5"><div className="mx-auto mb-3 flex max-w-6xl items-center gap-3 px-3 sm:px-2"><div className="rounded-xl border border-[#00F5D4]/20 bg-[#00F5D4]/10 p-2 text-[#00F5D4]"><Rocket className="h-4 w-4"/></div><div><p className="text-[10px] font-semibold uppercase tracking-[.2em] text-[#00F5D4]">Launchpad & discovery</p><h1 className="font-display text-xl font-bold text-white sm:text-2xl">Tokens</h1></div></div><ProtocolHubPage activeTab={protocolTab} onTabChange={setProtocolTab}/></div>}
