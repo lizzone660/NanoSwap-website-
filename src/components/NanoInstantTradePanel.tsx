@@ -159,9 +159,9 @@ export const NanoInstantTradePanel: React.FC = () => {
         else {
           const token = new Contract(cfg.nanoToken, ERC20_ABI, signer);
           const tokenAmount = parseUnits(amount, 18);
-          const allowance = await token.allowance(user, v2Address) as bigint;
+          const allowance = (await token.allowance(user, v2Address)) as bigint;
           if (allowance < tokenAmount) { const approval = await token.approve(v2Address, tokenAmount); await approval.wait(); }
-          tx = await router.swapExactTokensForETH(tokenAmoun      Out, [cfg.nanoToken, cfg.wbnb], user, deadline);
+          tx = await router.swapExactTokensForETH(tokenAmount, minOut, [cfg.nanoToken, cfg.wbnb], user, deadline);
         }
       } else {
         const poolAddress = cfg.v3.singletonPool;
