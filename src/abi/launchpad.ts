@@ -6,6 +6,8 @@ export const NANO_LAUNCHPAD_ABI = [
   "function MIN_DEV_BUY_USD_E8() view returns (uint256)",
   "function PLATFORM_URL() view returns (string)",
   "function totalCreated() view returns (uint256)",
+  "function creatorSuite() view returns (address)",
+  "function setCreatorSuite(address suite)",
   "function treasury() view returns (address)",
   "function priceFeed() view returns (address)",
   "function tokenDeployer() view returns (address)",
