@@ -3,6 +3,8 @@ export const NANO_CREATOR_SUITE_BOT_ABI = [
  "function feeInWei(uint256 usdE8) view returns (uint256)",
  "function purchaseBotSourceLicense() payable",
  "function subscribeMonthlyBot(uint256 months_) payable",
+ "function purchaseBotSourceLicenseWithToken(address paymentToken,uint256 amount)",
+ "function subscribeMonthlyBotWithToken(uint256 months_,address paymentToken,uint256 amount)",
  "function hasLifetimeBotLicense(address user) view returns (bool)",
  "function botSubscriptionExpiry(address user) view returns (uint64)",
  "function isBotSubscriptionActive(address user) view returns (bool)",
