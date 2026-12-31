@@ -22,6 +22,7 @@ export const NANO_LAUNCHPAD_ABI = [
   "function createTokenFor(address creator,string name_,string symbol_,uint256 supply,uint16 buyTax,uint16 sellTax,uint16 maxWalletBps) payable returns (address token,address curve)",
   "function createTokenForWithDexMask(address creator,string name_,string symbol_,uint256 supply,uint16 buyTax,uint16 sellTax,uint16 maxWalletBps,uint8 selectedDexMask) payable returns (address token,address curve)",
   "function createTokenForWithDexMask(address creator,string name_,string symbol_,uint256 supply,uint16 buyTax,uint16 sellTax,uint16 maxWalletBps,uint8 selectedDexMask) payable returns (address token,address curve)",
+  "function createTokenForWithDexMask(address creator,string name_,string symbol_,uint256 supply,uint16 buyTax,uint16 sellTax,uint16 maxWalletBps,uint8 selectedDexMask) payable returns (address token,address curve)",
   "function setTokenDeployer(address deployer)",
   "function setAdapters(address[3] venues)",
   "function setTreasury(address sink)",
