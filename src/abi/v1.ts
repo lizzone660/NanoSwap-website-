@@ -122,17 +122,22 @@ export const NANO_LENS_ABI = [
 ] as const;
 
 export const NANO_BOT_ROUTER_ABI = [
- "function setKeeper(address keeper,bool allowed)", "function setTreasury(address treasury)",
- "function multiSwap(address[] routers,address[] tokens,uint256[] amounts,uint256 deadline)",
- "function executeTriArb(address routerA,address routerB,address tokenA,address tokenB,uint256 amountIn,uint256 minProfit,uint256 deadline)",
- "function createTwapOrder(address tokenIn,address tokenOut,uint256 amountIn,uint256 slices,uint256 interval,uint256 minOut)",
- "function twapExecute(uint256 orderId)", "function atomicBundleSwap(address router,address tokenIn,address tokenOut,uint256 amountIn,uint256 minOut,uint256 deadline)",
- "function stealthSwap(address router,address tokenIn,address tokenOut,uint256 amountIn,uint256 minOut,uint256 deadline)",
- "function relaySwap(address router,address tokenIn,address tokenOut,uint256 amountIn,uint256 minOut,uint256 deadline)",
- "event BotBundleExecuted(address indexed keeper,uint256 swaps)", "event NearGraduationAlert(address indexed token,uint256 reserve,uint256 target)",
- "event TwapOrderCreated(uint256 indexed orderId,address indexed owner)", "event TwapSliceExecuted(uint256 indexed orderId,uint256 amountIn,uint256 amountOut)",
- "event RelaySwap(address indexed user,address indexed router,uint256 amountIn,uint256 amountOut)",
- "event StealthSwap(address indexed user,address indexed router,uint256 amountIn,uint256 amountOut)"
+ "function setKeeper(address who,bool enabled)", "function setTreasury(address sink)",
+ "function multiSwap((address tokenIn,uint256 amountIn,uint256 minOut,address[] path)[] swaps,uint256 deadline) returns (uint256 totalOut)",
+ "function executeTriArb(address[4] path,uint256 amountIn,uint256 minProfitOut,uint256 deadline) returns (uint256 finalOut)",
+ "function createTwapOrder(address tokenIn,uint256 amount,uint256 minOutPerSlice,address[] path,uint256 slices,uint256 interval) returns (uint256 id)",
+ "function twapExecute(uint256 id) returns (uint256 amountOut)",
+ "function atomicBundleSwap((address tokenIn,uint256 amountIn,uint256 minOut,address[] path)[] swaps,uint256 deadline,bytes32 bundleId)",
+ "function stealthSwap(address tokenIn,uint256 amountIn,uint256 minOut,address[] path,uint256 deadlineBlock) returns (uint256 amountOut)",
+ "function relaySwap(address token,uint256 amount,bytes32 relayId)",
+ "function emitNearGraduation(address token,uint256 progressBps,uint256 targetUsd)",
+ "function recoverToken(address token,address to,uint256 amount)",
+ "event BotBundleExecuted(address indexed account,bytes32 indexed bundleId,uint256 swaps,uint256 feeAmount)",
+ "event NearGraduationAlert(address indexed token,uint256 indexed progressBps,uint256 indexed targetUsd)",
+ "event TwapOrderCreated(uint256 indexed id,address indexed user,uint256 amount,uint256 slices)",
+ "event TwapSliceExecuted(uint256 indexed id,uint256 amountIn,uint256 amountOut,uint256 remaining)",
+ "event RelaySwap(address indexed account,address indexed token,uint256 indexed amount,bytes32 relayId)",
+ "event StealthSwap(address indexed account,address indexed tokenIn,uint256 amountIn,uint256 fee,uint256 amountOut,uint256 blockNumber)"
 ] as const;
 
 export const NANO_REBATE_ASIA_HUB_ABI = [
