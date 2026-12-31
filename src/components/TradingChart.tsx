@@ -17,7 +17,7 @@ interface TradingChartProps {
   tall?: boolean;
 }
 
-const TIMEFRAMES: ChartTimeframe[] = ['1M', '5M', '15M', '1H', '1D'];
+const TIMEFRAMES: ChartTimeframe[] = ['1M', '5M', '15M', '1H', '4H', '1D', '1W'];
 
 export const TradingChart: React.FC<TradingChartProps> = ({
   symbol,
